@@ -263,7 +263,8 @@ public class AssistantToolsTests
             var p = lib.Presentations.Single(x => x.Name == "Amazing Grace");
             var order = p.Ordered();
             Assert.Equal(MediaKind.Image, order[0].Slide.Media!.Kind);
-            Assert.StartsWith(lib.MediaDir, order[0].Slide.Media!.Path);
+            // Stored with forward slashes, as the Mac reads paths.
+            Assert.StartsWith(lib.MediaDir.Replace('\\', '/'), order[0].Slide.Media!.Path.Replace('\\', '/'));
             Assert.Null(order[1].Slide.Media);
             Assert.Single(lib.Show.MediaBin);
             Call(tools, "set_slide_media", """{"presentation":"Amazing Grace","media":""}""");
