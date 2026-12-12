@@ -12,6 +12,9 @@ public partial class App : Application
     public static Live Live { get; private set; } = null!;
     public static SlideRenderer Renderer { get; private set; } = null!;
     public static OutputManager Outputs { get; private set; } = null!;
+    public static AssistantTools Tools { get; private set; } = null!;
+
+    private BridgeServer? bridge;
 
     private DispatcherTimer? lockTimer;
     private DispatcherTimer? saveTimer;
@@ -67,12 +70,22 @@ public partial class App : Application
         MainWindow = main;
         main.Show();
         Outputs.Apply();
+
+        // The Claude connector reaches the app here. Each tool call runs on this UI thread, like a button press.
+        Tools = new AssistantTools(Library, Live, main);
+        try
+        {
+            bridge = new BridgeServer((name, input) => Dispatcher.Invoke(() => Tools.Run(name, input)));
+            bridge.Start();
+        }
+        catch (Exception ex) { Log("The Claude connector could not start: " + ex); }
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
         try
         {
+            bridge?.Dispose();
             Outputs?.CloseAll();
             if (Library is not null)
             {

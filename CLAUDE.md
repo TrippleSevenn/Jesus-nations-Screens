@@ -25,6 +25,7 @@ If a task seems to need anything on the Never list, stop and ask the maintainers
 - Windows 10 (1809) or later, x64 and Arm64: the separate app in `windows/` (C#, WPF, .NET 8). The Swift app uses Apple-only frameworks and does not build there.
 - Both apps open the same library. The Windows app keeps every JSON field it doesn't model (views over `JsonNode`, never typed round-trips) and writes files as Swift's encoder does (`Json.ToSwiftJson`). A change to the library format on the Mac needs a matching read on Windows and a test in `windows/tests` with a fixture written the way the Mac writes it.
 - `dotnet test windows/JesusNations.Screens.sln` runs on any OS; the WPF app builds anywhere (`EnableWindowsTargeting`) but runs only on Windows.
+- The Windows Claude connector (`windows/src/JesusNations.Screens.Core/AssistantTools.cs`) uses the Mac connector's tool names and inputs. When a Mac tool the Windows app also offers changes, change it there too; a test checks every Windows tool name exists on the Mac.
 
 ## Build and test
 

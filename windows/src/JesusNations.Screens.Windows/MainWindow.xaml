@@ -20,6 +20,7 @@
           <ToggleButton x:Name="OutputsToggle" Content="Screens on" IsChecked="True" Click="OutputsToggle_Click"
                         ToolTip="Takes every output down at once, or puts them back (F12)" />
           <Button Content="Set up screens…" Click="SetupScreens_Click" />
+          <Button Content="Set up Claude…" Click="SetUpClaude_Click" ToolTip="Let the Claude desktop app make songs and services and run the screens" />
         </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="CLEAR" Foreground="{StaticResource InkSubtle}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" />

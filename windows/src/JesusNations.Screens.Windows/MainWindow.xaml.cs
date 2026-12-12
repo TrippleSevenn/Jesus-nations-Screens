@@ -8,7 +8,7 @@ namespace JesusNations.Screens.Windows;
 
 /// The operator's window. Picking a playlist item or a library presentation shows its slides; clicking a slide puts
 /// it on the screens. Arrows, Space and Page Up/Down step through the service.
-public partial class MainWindow : Window
+public partial class MainWindow : Window, IToolHost
 {
     private Library Lib => App.Library;
     private Live Live => App.Live;
@@ -247,6 +247,7 @@ public partial class MainWindow : Window
         var from = PlaylistItems.SelectedIndex;
         pl.Move(from, from + step);
         Lib.MarkShowChanged();
+        Live.PlaylistEdited();
         RefreshItems(Math.Clamp(from + step, 0, pl.Items.Count - 1));
     }
 
@@ -256,6 +257,7 @@ public partial class MainWindow : Window
         var i = PlaylistItems.SelectedIndex;
         pl.RemoveAt(i);
         Lib.MarkShowChanged();
+        Live.PlaylistEdited();
         RefreshItems(Math.Min(i, pl.Items.Count - 1));
     }
 
@@ -331,6 +333,7 @@ public partial class MainWindow : Window
                 "Delete", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         Lib.Delete(p);
         Live.Refresh();
+        Live.PlaylistEdited();
         if (shown?.Id == p.Id) ShowPresentation(null, -1);
         RefreshItems();
     }
@@ -356,6 +359,96 @@ public partial class MainWindow : Window
         new ScreensWindow(this) { Owner = this }.ShowDialog();
         App.Outputs.Apply();
         UpdateStatus();
+    }
+
+    private void SetUpClaude_Click(object sender, RoutedEventArgs e)
+    {
+        var connector = System.IO.Path.Combine(AppContext.BaseDirectory, "JesusNationsScreensConnector.exe");
+        if (!System.IO.File.Exists(connector))
+        {
+            MessageBox.Show(this, "The Claude connector (JesusNationsScreensConnector.exe) should be in the same folder as this app, " +
+                "but it isn't. Copy it from the download into " + AppContext.BaseDirectory, "Set up Claude",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (MessageBox.Show(this, "This lets the Claude desktop app work in Jesus Nations Screens: make songs and services, " +
+                "and run the screens when you ask it to. It adds Jesus Nations Screens to Claude's list of connectors " +
+                "and keeps everything else there.\n\nSet it up?", "Set up Claude", MessageBoxButton.OKCancel,
+                MessageBoxImage.Question) != MessageBoxResult.OK) return;
+
+        var done = new List<string>();
+        var failed = new List<string>();
+        foreach (var file in ClaudeDesktopConfig.Files())
+        {
+            // The Microsoft Store install's file is only written where that install exists.
+            var isStore = !file.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), StringComparison.OrdinalIgnoreCase);
+            if (isStore && !System.IO.Directory.Exists(System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(file)))) continue;
+            try { (ClaudeDesktopConfig.AddServer(file, connector) ? done : failed).Add(file); }
+            catch (Exception ex) { App.Log(ex.ToString()); failed.Add(file); }
+        }
+        if (failed.Count > 0)
+            MessageBox.Show(this, "Claude's settings file couldn't be changed safely:\n" + string.Join("\n", failed) +
+                "\n\nIn Claude, open Settings, Developer, Edit Config, and add this under \"mcpServers\":\n\n" +
+                $"\"jesus-nations-screens\": {{ \"command\": \"{connector.Replace("\\", "\\\\")}\" }}",
+                "Set up Claude", MessageBoxButton.OK, MessageBoxImage.Warning);
+        else
+            MessageBox.Show(this, "Done. Quit the Claude app completely (right-click its icon by the clock, Quit) and open it again. " +
+                "Then ask Claude something like \"Make a service for Sunday in Jesus Nations Screens\".",
+                "Set up Claude", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    // MARK: Claude (IToolHost)
+
+    public bool Confirm(string question)
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        return MessageBox.Show(this, question, "Claude asks", MessageBoxButton.YesNo, MessageBoxImage.Question,
+            MessageBoxResult.No) == MessageBoxResult.Yes;
+    }
+
+    public void Show(Presentation? presentation, Playlist? playlist)
+    {
+        if (playlist is not null)
+        {
+            LeftTabs.SelectedIndex = 0;
+            RefreshPlaylists(playlist.Id);
+        }
+        if (presentation is not null)
+        {
+            if (playlist is null) LeftTabs.SelectedIndex = 1;
+            SearchBox.Text = "";
+            RefreshLibraryList();
+            LibraryList.SelectedItem = LibraryList.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag is Guid g && g == presentation.Id);
+            ShowPresentation(presentation, -1);
+        }
+    }
+
+    public Guid? OpenPresentationId => shown?.Id;
+    public Guid? OpenPlaylistId => CurrentPlaylist?.Id;
+
+    public bool OutputsOn
+    {
+        get => App.Outputs.Enabled;
+        set
+        {
+            OutputsToggle.IsChecked = value;
+            OutputsToggle_Click(this, new RoutedEventArgs());
+        }
+    }
+
+    /// Claude changed the library or a playlist: everything shown is drawn again from it.
+    public void LibraryChanged()
+    {
+        var p = shown is null ? null : Lib.Presentation(shown.Id);
+        var fromItem = shownItem;
+        RefreshPlaylists();
+        if (Live.PlaylistId is { } pid && pid == CurrentPlaylist?.Id && Live.ItemIndex >= 0) RefreshItems(Live.ItemIndex);
+        // The slides on show: the item it came from, if it is still that presentation; else as from the library.
+        var pl = CurrentPlaylist;
+        var stillThere = p is not null && fromItem >= 0 && pl is not null && fromItem < pl.Items.Count && pl.Items[fromItem].PresentationId == p.Id;
+        ShowPresentation(p, stillThere ? fromItem : -1);
+        RefreshLibraryList();
     }
 
     private void UpdateStatus()

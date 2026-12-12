@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Claude connector: Claude starts this over stdio and it forwards every tool to the running app.
+       Plain .NET with no Windows UI, published next to the app (JesusNationsScreens.exe). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>JesusNationsScreensConnector</AssemblyName>
+    <RootNamespace>JesusNations.Screens.Connector</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\JesusNations.Screens.Core\JesusNations.Screens.Core.csproj" />
+  </ItemGroup>
+
+</Project>

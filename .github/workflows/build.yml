@@ -57,10 +57,13 @@ jobs:
         shell: pwsh
         run: |
           foreach ($rid in "win-x64", "win-arm64") {
-            dotnet publish windows/src/JesusNations.Screens.Windows -c Release -r $rid --self-contained true `
-              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
-              -p:DebugType=none -o "out/$rid"
-            if ($LASTEXITCODE -ne 0) { exit 1 }
+            # The app and its Claude connector, side by side: the connector opens the app from its own folder.
+            foreach ($project in "JesusNations.Screens.Windows", "JesusNations.Screens.Connector") {
+              dotnet publish "windows/src/$project" -c Release -r $rid --self-contained true `
+                -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+                -p:DebugType=none -o "out/$rid"
+              if ($LASTEXITCODE -ne 0) { exit 1 }
+            }
           }
       - name: Start-up check (the app opens a throwaway library and stays up)
         shell: pwsh
@@ -69,6 +72,23 @@ jobs:
           $p = Start-Process -FilePath "out/win-x64/JesusNationsScreens.exe" -PassThru
           Start-Sleep -Seconds 15
           if ($p.HasExited) { Write-Error "The app quit at start-up (exit code $($p.ExitCode))"; exit 1 }
+          # The Claude connector, as Claude runs it: MCP lines in, through the app's bridge, a service made and saved.
+          $calls = @(
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}',
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}',
+            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search_library","arguments":{"query":"Amazing"}}}',
+            '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"create_playlist","arguments":{"name":"Connector Check","items":[{"header":"Worship"},{"presentation":"Amazing Grace"}]}}}'
+          )
+          $answers = $calls | & "out/win-x64/JesusNationsScreensConnector.exe"
+          $answers | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }
+          if ($answers.Count -ne 4) { Write-Error "The connector gave $($answers.Count) answers to 4 requests"; Stop-Process -Id $p.Id; exit 1 }
+          if (-not ($answers[1] -match '"edit_playlist"')) { Write-Error "The connector listed no tools"; Stop-Process -Id $p.Id; exit 1 }
+          if (-not ($answers[2] -match 'Amazing Grace')) { Write-Error "search_library did not reach the app"; Stop-Process -Id $p.Id; exit 1 }
+          if ($answers[3] -match '"isError":true') { Write-Error "create_playlist failed"; Stop-Process -Id $p.Id; exit 1 }
+          Start-Sleep -Seconds 3
+          if (-not (Select-String -Path "$env:CUESCREENS_LIBRARY\show.json" -Pattern "Connector Check" -Quiet)) {
+            Write-Error "The service Claude made was not saved"; Stop-Process -Id $p.Id; exit 1
+          }
           Stop-Process -Id $p.Id
           # The app reports a fault in a dialog and keeps running, so a fault shows in its log, not as an exit.
           $log = "$env:LOCALAPPDATA\Jesus Nations Screens\log.txt"

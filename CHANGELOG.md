@@ -10,6 +10,9 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   as the Mac app and keeps everything it doesn't use; services, library search, new songs from pasted words and word
   edits that keep slide media and design; audience outputs with dissolves and video backgrounds, a stage view, and
   an outputs off switch (F12). CI tests it, builds self-contained single-file apps for both, and checks it starts.
+- Claude connector for Windows (`JesusNationsScreensConnector.exe`, next to the app): the Mac app's tools where the
+  Windows app can do the same (services, songs, slide media, live control), through a loopback bridge with a
+  per-launch secret. *Set up Claude…* adds it to the Claude desktop app's settings. CI runs it against the app.
 
 ### Changed
 - Forked from Churchfront Screens 0.2.0 as Jesus Nations Screens: new name, bundle identifier
@@ -18,6 +21,9 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
 - Releases are universal: one app for Intel and Apple silicon Macs (macOS 14 or later). CI builds and checks both.
 - `Tools/make_icons.py` replaces the Swift icon tool and also writes the Windows icon. `Tools/build_release.sh` takes
   the signing identity and notary profile from `IDENTITY` and `PROFILE`.
+
+### Fixed
+- Windows: the item on screen keeps its place when its playlist is reordered or edited, so Next carries on from it.
 
 ## 0.2.0 - 2026-12-01
 

@@ -15,6 +15,8 @@ public sealed class Live
     /// The playlist and item it was fired from, so Next can run on into the next item.
     public Guid? PlaylistId { get; private set; }
     public int ItemIndex { get; private set; } = -1;
+    /// The live item's own id, so its place is found again after the playlist is reordered or edited.
+    public Guid? ItemId { get; private set; }
 
     /// The slide layer: null when cleared.
     public Slide? Slide { get; private set; }
@@ -58,6 +60,7 @@ public sealed class Live
         PresentationId = p.Id;
         PlaylistId = playlist;
         ItemIndex = item;
+        ItemId = ItemIdAt(playlist, item);
         var order = p.Ordered(ArrangementFor(p));
         if (index < 0 || index >= order.Count) return;
         Index = index;
@@ -81,12 +84,14 @@ public sealed class Live
                 var first = FirstEnabled(p.Ordered(it.ArrangementId ?? p.ArrangementId), 0, +1);
                 PlaylistId = pl.Id;
                 ItemIndex = item;
+                ItemId = it.Id;
                 if (first >= 0) Fire(p, first, pl.Id, item);
                 else { PresentationId = p.Id; Index = -1; Changed?.Invoke(); }
                 break;
             case PlaylistItemKind.Media when it.Media is { } m:
                 PlaylistId = pl.Id;
                 ItemIndex = item;
+                ItemId = it.Id;
                 PresentationId = null;
                 Index = -1;
                 PlayMedia(m);
@@ -141,6 +146,26 @@ public sealed class Live
             var at = fromEnd ? FirstEnabled(order, order.Count - 1, -1) : FirstEnabled(order, 0, +1);
             if (at >= 0) { Fire(p, at, pl.Id, i); return; }
         }
+    }
+
+    private Guid? ItemIdAt(Guid? playlist, int item) =>
+        lib.Playlist(playlist) is { } pl && item >= 0 && item < pl.Items.Count ? pl.Items[item].Id : null;
+
+    /// A playlist was edited (items added, moved or removed): the live item keeps its place by its id, so Next carries
+    /// on from where it now stands. When it was taken out, the screens keep what they show and Next steps on from
+    /// the item that took its place.
+    public void PlaylistEdited()
+    {
+        if (Playlist is not { } pl) return;
+        var items = pl.Items;
+        if (ItemId is { } id)
+        {
+            var at = items.ToList().FindIndex(i => i.Id == id);
+            if (at >= 0) { ItemIndex = at; Changed?.Invoke(); return; }
+        }
+        ItemId = null;
+        ItemIndex = Math.Min(ItemIndex, items.Count) - 1;
+        Changed?.Invoke();
     }
 
     private static int FirstEnabled(IReadOnlyList<PlaySlide> order, int from, int step)

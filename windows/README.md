@@ -16,16 +16,43 @@ app, so a church can run the screens from either, or share one library between a
   words next, the slide's notes and the time. **F12** (or *Screens on*) takes every output down at once.
 - **Drawing:** slides are laid out as on the Mac (a 1920 × 1080 canvas, scaled): themes, text boxes with their own
   styles, shrink to fit, shadows, shapes, pictures, video backgrounds and colours.
+- **Claude:** the Claude desktop app can make songs, sermons, announcements and services, change them, and run the
+  screens when asked (see below).
 - **Keys:** Right, Space or Page Down for the next slide; Left or Page Up for the previous; F1 clears everything, F2
   the words, F3 the media, F4 to the logo.
 
 ## Not yet on Windows
 
-These are in the Mac app and still to come here: the Claude connector, stage layouts as designed on the Mac (a fixed
+These are in the Mac app and still to come here: stage layouts as designed on the Mac (a fixed
 stage view is used), text outlines, gradients and builds, transitions other than dissolve, looks, overlays,
 messages, timers, macros, audio playlists, MIDI, network control and the web remote, NDI and DeckLink outputs,
 cameras, playback sync, and importing from other apps. Slides that use them still show; the parts the Windows app
 doesn't draw are left out, and saving never removes them from the library.
+
+## Claude
+
+`JesusNationsScreensConnector.exe` sits next to the app. It is a connector (an MCP server) for the Claude desktop app:
+click **Set up Claude…** in the toolbar, then quit and reopen Claude. That adds it to Claude's settings file
+(`%APPDATA%\Claude\claude_desktop_config.json`, keeping everything else in it). To add it by hand, put this under
+`"mcpServers"` in that file, with the path where you keep the app:
+
+```json
+"jesus-nations-screens": { "command": "C:\\Apps\\Jesus Nations Screens\\JesusNationsScreensConnector.exe" }
+```
+
+The tools are the Mac app's, where the Windows app can do the same thing: `get_show`, `get_now`, `get_presentation`,
+`search_library`, `create_presentation`, `update_presentation`, `delete_presentation`, `create_playlist`,
+`edit_playlist`, `update_playlist`, `set_slide_media`, `live` and `open`. So a chat that set up Sunday on a Mac works
+on a PC too.
+
+- The connector reaches the running app over this PC's loopback only, with a secret that changes each time the app
+  starts (`%APPDATA%\Jesus Nations Screens\bridge.json`, readable only by your Windows account). When the app isn't
+  running, the connector opens it.
+- Each tool runs in the app like a button press, so the operator window shows the change straight away. Deleting a
+  presentation asks you first.
+- During a service Claude changes a playlist one item at a time (`edit_playlist`), and the item on screen stays put.
+- When the library was opened without saving (it is open on another computer), Claude can read it and run the
+  screens, but not change it.
 
 ## Sharing a library with a Mac
 
@@ -47,7 +74,9 @@ You need the .NET 8 SDK. The app runs only on Windows, but builds and tests on a
 ```sh
 dotnet test windows/JesusNations.Screens.sln
 dotnet publish windows/src/JesusNations.Screens.Windows -c Release -r win-x64 --self-contained \
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o out/win-x64
+dotnet publish windows/src/JesusNations.Screens.Connector -c Release -r win-x64 --self-contained \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o out/win-x64
 ```
 
 Use `-r win-arm64` for Arm64 PCs. To try it against a throwaway library, set `CUESCREENS_LIBRARY` to an empty
@@ -60,6 +89,7 @@ They aren't code signed yet, so Windows SmartScreen asks before the first run: c
 
 | Folder | What |
 |---|---|
-| `src/JesusNations.Screens.Core` | The library format, play order, live state and lyrics parsing. No Windows APIs. |
+| `src/JesusNations.Screens.Core` | The library format, play order, live state, lyrics parsing, and Claude's tools and bridge. No Windows APIs. |
 | `src/JesusNations.Screens.Windows` | The WPF app: operator window, slide drawing, outputs, dialogs. |
+| `src/JesusNations.Screens.Connector` | The Claude connector (MCP over stdio), forwarding tools to the running app. |
 | `tests/JesusNations.Screens.Core.Tests` | Tests against a library written the way the Mac app writes one (`Fixtures/MacLibrary`). |
