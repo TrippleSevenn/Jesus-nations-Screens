@@ -1,0 +1,97 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using JesusNations.Screens.Core;
+
+namespace JesusNations.Screens.Windows;
+
+public partial class App : Application
+{
+    public static LocalSettings Settings { get; private set; } = null!;
+    public static Library Library { get; private set; } = null!;
+    public static Live Live { get; private set; } = null!;
+    public static SlideRenderer Renderer { get; private set; } = null!;
+    public static OutputManager Outputs { get; private set; } = null!;
+
+    private DispatcherTimer? lockTimer;
+    private DispatcherTimer? saveTimer;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        DispatcherUnhandledException += (_, ex) =>
+        {
+            // On a Sunday a mistake in one control must never take the screens down: report it and carry on.
+            Log(ex.Exception.ToString());
+            MessageBox.Show(ex.Exception.Message, "Jesus Nations Screens", MessageBoxButton.OK, MessageBoxImage.Warning);
+            ex.Handled = true;
+        };
+
+        Settings = LocalSettings.Load();
+        var root = Settings.ResolveLibraryRoot();
+        Directory.CreateDirectory(root);
+
+        var readOnly = false;
+        if (LibraryLock.OtherHolder(root) is { } holder)
+        {
+            var who = holder.Host.Equals(LibraryLock.ThisHost, StringComparison.OrdinalIgnoreCase)
+                ? "another copy of Jesus Nations Screens on this PC" : holder.Host;
+            var answer = MessageBox.Show(
+                $"This library is open on {who}.\n\nIf both save, one will write over the other's changes.\n\n" +
+                "Yes: open it without saving here.\nNo: open it anyway (when the other one is finished with it).\nCancel: quit.",
+                "Jesus Nations Screens", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+            if (answer == MessageBoxResult.Cancel) { Shutdown(); return; }
+            readOnly = answer == MessageBoxResult.Yes;
+        }
+
+        Library = Library.Open(root);
+        Library.ReadOnly = readOnly;
+        if (!readOnly)
+        {
+            LibraryLock.Touch(root);
+            lockTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            lockTimer.Tick += (_, _) => LibraryLock.Touch(root);
+            lockTimer.Start();
+        }
+
+        // Changes are saved a moment after they're made, and on quitting.
+        saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        saveTimer.Tick += (_, _) => { if (Library.HasUnsavedChanges) Library.Save(); };
+        saveTimer.Start();
+
+        Live = new Live(Library);
+        Renderer = new SlideRenderer(Library);
+        Outputs = new OutputManager(Library, Live, Renderer, Settings);
+
+        var main = new MainWindow();
+        MainWindow = main;
+        main.Show();
+        Outputs.Apply();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try
+        {
+            Outputs?.CloseAll();
+            if (Library is not null)
+            {
+                Library.Save();
+                if (!Library.ReadOnly) LibraryLock.Release(Library.Root);
+            }
+        }
+        catch (Exception ex) { Log(ex.ToString()); }
+        base.OnExit(e);
+    }
+
+    public static void Log(string s)
+    {
+        try
+        {
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LocalSettings.AppFolderName);
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "log.txt"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {s}\n");
+        }
+        catch { }
+    }
+}

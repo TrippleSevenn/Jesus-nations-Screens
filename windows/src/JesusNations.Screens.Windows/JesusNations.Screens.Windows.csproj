@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Windows app (WPF). Runs on Windows 10 or later, on x64 and Arm64 PCs. EnableWindowsTargeting lets it build
+       on any OS (CI, a Mac); it only runs on Windows. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.17763.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>JesusNations.Screens.Windows</RootNamespace>
+    <AssemblyName>JesusNationsScreens</AssemblyName>
+    <ApplicationIcon>..\..\..\Resources\AppIcon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>Jesus Nations Screens</Product>
+    <Version>0.2.0</Version>
+    <Copyright>Based on Churchfront Screens, Apache License 2.0</Copyright>
+    <!-- WFAC010 is about Windows Forms apps; this is a WPF app, whose DPI setting belongs in app.manifest. -->
+    <NoWarn>$(NoWarn);CA1416;WFAC010</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\JesusNations.Screens.Core\JesusNations.Screens.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\..\Design\Icon\app-icon-1024.png" Link="Assets\app-icon.png" />
+    <None Include="..\..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\NOTICE" Link="NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Windows Forms brings implicit usings that clash with WPF's; only WPF's are wanted. -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+</Project>

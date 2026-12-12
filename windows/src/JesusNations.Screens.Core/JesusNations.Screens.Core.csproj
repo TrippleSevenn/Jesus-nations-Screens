@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The library format, play order and live state, shared by the Windows app and its tests.
+       No Windows-only APIs here, so it builds and tests on any OS. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>JesusNations.Screens.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>

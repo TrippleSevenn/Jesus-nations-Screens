@@ -1,0 +1,159 @@
+{
+  "aFutureMacSetting" : {
+    "kept" : [
+      1,
+      2.5,
+      "three"
+    ]
+  },
+  "control" : {
+    "httpEnabled" : false,
+    "midiEnabled" : true,
+    "remotePassword" : ""
+  },
+  "logo" : {
+    "id" : "6B0A2C51-9E64-4E0B-8F2C-3B1C7E2D0A11",
+    "kind" : "image",
+    "loop" : true,
+    "muted" : false,
+    "path" : "\/Users\/someone\/Documents\/Jesus Nations Screens\/Media\/logo.png"
+  },
+  "looks" : [
+    {
+      "id" : "0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9",
+      "name" : "Room and stream",
+      "screens" : [
+        "11111111-1111-4111-8111-111111111111",
+        {
+          "layers" : [
+            "media",
+            "slide"
+          ],
+          "songsWordsOnly" : false
+        }
+      ]
+    }
+  ],
+  "mediaTransition" : {
+    "duration" : 0.59999999999999998,
+    "kind" : "dissolve"
+  },
+  "playlists" : [
+    {
+      "date" : "2026-12-13T15:30:00Z",
+      "id" : "AAAAAAAA-0000-4000-8000-000000000001",
+      "items" : [
+        {
+          "color" : {
+            "a" : 1,
+            "b" : 0.5,
+            "g" : 0.5,
+            "r" : 0.5
+          },
+          "id" : "AAAAAAAA-0000-4000-8000-000000000010",
+          "kind" : {
+            "header" : {
+              "_0" : "Worship"
+            }
+          }
+        },
+        {
+          "arrangementID" : "CCCCCCCC-0000-4000-8000-000000000002",
+          "id" : "AAAAAAAA-0000-4000-8000-000000000011",
+          "kind" : {
+            "presentation" : {
+              "_0" : "BBBBBBBB-0000-4000-8000-000000000001"
+            }
+          }
+        },
+        {
+          "id" : "AAAAAAAA-0000-4000-8000-000000000012",
+          "kind" : {
+            "media" : {
+              "_0" : {
+                "id" : "DDDDDDDD-0000-4000-8000-000000000001",
+                "kind" : "video",
+                "loop" : false,
+                "muted" : false,
+                "path" : "\/Users\/someone\/Documents\/Jesus Nations Screens\/Media\/countdown.mp4"
+              }
+            }
+          }
+        },
+        {
+          "id" : "AAAAAAAA-0000-4000-8000-000000000013",
+          "kind" : {
+            "presentation" : {
+              "_0" : "BBBBBBBB-0000-4000-8000-000000000002"
+            }
+          }
+        }
+      ],
+      "name" : "Sunday"
+    }
+  ],
+  "screens" : [
+    {
+      "enabled" : true,
+      "height" : 1080,
+      "id" : "11111111-1111-4111-8111-111111111111",
+      "name" : "Projector",
+      "output" : {
+        "display" : {
+          "_0" : "EPSON PJ"
+        }
+      },
+      "role" : "audience",
+      "width" : 1920
+    },
+    {
+      "enabled" : true,
+      "height" : 1080,
+      "id" : "22222222-2222-4222-8222-222222222222",
+      "name" : "Stream",
+      "output" : {
+        "ndi" : {
+          "alpha" : true,
+          "name" : "Stream"
+        }
+      },
+      "role" : "audience",
+      "width" : 1920
+    }
+  ],
+  "slideTransition" : {
+    "duration" : 0.40000000000000002,
+    "kind" : "dissolve"
+  },
+  "themes" : [
+    {
+      "background" : {
+        "a" : 1,
+        "b" : 0.12,
+        "g" : 0.06,
+        "r" : 0.04
+      },
+      "id" : "EEEEEEEE-0000-4000-8000-000000000001",
+      "name" : "Lyrics",
+      "text" : {
+        "color" : {
+          "a" : 1,
+          "b" : 1,
+          "g" : 1,
+          "r" : 1
+        },
+        "font" : "Figtree",
+        "hAlign" : "center",
+        "size" : 96,
+        "vAlign" : "middle",
+        "weight" : 700
+      },
+      "textBox" : {
+        "h" : 900,
+        "w" : 1680,
+        "x" : 120,
+        "y" : 90
+      }
+    }
+  ]
+}

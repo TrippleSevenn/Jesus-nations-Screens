@@ -14,10 +14,11 @@ Jesus Nations Screens is based on [Churchfront Screens](https://github.com/Churc
 |---|---|
 | macOS 14 or later, Apple silicon (M1 or later) | Supported |
 | macOS 14 or later, Intel | Supported (the release app is universal) |
-| Windows 10 or later | Planned: a separate app that opens the same libraries. Not built yet. |
+| Windows 10 (1809) or later, x64 and Arm64 | Early: run a service from the same libraries. See [`windows/README.md`](windows/README.md) for what's there and what's still to come. |
 
-Each CI run on GitHub builds a universal app and attaches it to the run as `Jesus-Nations-Screens-macOS-universal`.
-It is ad hoc signed, so the first time you open it, right-click the app and choose Open.
+Each CI run on GitHub builds the apps and attaches them to the run: `Jesus-Nations-Screens-macOS-universal`, and
+`Jesus-Nations-Screens-Windows-x64` and `-arm64`. They aren't signed yet: on a Mac, right-click the app and choose
+Open the first time; on Windows, choose More info, then Run anyway.
 
 ## What it does
 
@@ -95,6 +96,7 @@ All of these are off until the operator turns them on in Setup.
 | `Sources/CueScreensMCP` | The Claude connector, a stdio MCP server that forwards to the app. |
 | `Sources/NDIBridge` | NDI in and out, loaded at run time. |
 | `Sources/DeckLinkBridge` | Blackmagic output, built when the SDK headers are present. |
+| `windows` | The Windows app (C#, WPF, .NET 8) and its tests. See [windows/README.md](windows/README.md). |
 | `Tools` | Build and packaging scripts, with developer helpers in `Tools/dev`. See [Tools/README.md](Tools/README.md). |
 
 The module and executable are still named `CueScreens`, the app's working name during development.

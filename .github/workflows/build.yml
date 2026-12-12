@@ -42,3 +42,46 @@ jobs:
           name: Jesus-Nations-Screens-macOS-universal
           path: Jesus-Nations-Screens-macOS-universal.zip
           retention-days: 14
+
+  windows:
+    # The Windows app: tests, then a self-contained single-file build for x64 and Arm64 PCs (Windows 10 1809 or later).
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Tests
+        run: dotnet test windows/JesusNations.Screens.sln -c Release
+      - name: Publish x64 and Arm64
+        shell: pwsh
+        run: |
+          foreach ($rid in "win-x64", "win-arm64") {
+            dotnet publish windows/src/JesusNations.Screens.Windows -c Release -r $rid --self-contained true `
+              -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+              -p:DebugType=none -o "out/$rid"
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+      - name: Start-up check (the app opens a throwaway library and stays up)
+        shell: pwsh
+        run: |
+          $env:CUESCREENS_LIBRARY = "$env:RUNNER_TEMP\screens-test"
+          $p = Start-Process -FilePath "out/win-x64/JesusNationsScreens.exe" -PassThru
+          Start-Sleep -Seconds 15
+          if ($p.HasExited) { Write-Error "The app quit at start-up (exit code $($p.ExitCode))"; exit 1 }
+          Stop-Process -Id $p.Id
+          # The app reports a fault in a dialog and keeps running, so a fault shows in its log, not as an exit.
+          $log = "$env:LOCALAPPDATA\Jesus Nations Screens\log.txt"
+          if (Test-Path $log) { Get-Content $log; Write-Error "The app logged a fault at start-up"; exit 1 }
+          if (-not (Test-Path "$env:CUESCREENS_LIBRARY\show.json")) { Write-Error "No library was made"; exit 1 }
+          Get-ChildItem "$env:CUESCREENS_LIBRARY\Presentations"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jesus-Nations-Screens-Windows-x64
+          path: out/win-x64
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jesus-Nations-Screens-Windows-arm64
+          path: out/win-arm64
+          retention-days: 14

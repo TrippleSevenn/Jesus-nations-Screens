@@ -22,7 +22,9 @@ If a task seems to need anything on the Never list, stop and ask the maintainers
 ## Platforms
 
 - macOS 14 or later on Intel and Apple silicon: release builds are universal (`swift build --arch arm64 --arch x86_64`). Never add code that only builds on one architecture without an `#if arch` fallback.
-- Windows 10 or later is planned as a separate app that reads the same library files and speaks the same connector protocol; the Swift app uses Apple-only frameworks and does not build there.
+- Windows 10 (1809) or later, x64 and Arm64: the separate app in `windows/` (C#, WPF, .NET 8). The Swift app uses Apple-only frameworks and does not build there.
+- Both apps open the same library. The Windows app keeps every JSON field it doesn't model (views over `JsonNode`, never typed round-trips) and writes files as Swift's encoder does (`Json.ToSwiftJson`). A change to the library format on the Mac needs a matching read on Windows and a test in `windows/tests` with a fixture written the way the Mac writes it.
+- `dotnet test windows/JesusNations.Screens.sln` runs on any OS; the WPF app builds anywhere (`EnableWindowsTargeting`) but runs only on Windows.
 
 ## Build and test
 

@@ -5,6 +5,12 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
 
 ## Unreleased
 
+### Added
+- Windows app (`windows/`, C# WPF on .NET 8) for Windows 10 1809 or later on x64 and Arm64: opens the same libraries
+  as the Mac app and keeps everything it doesn't use; services, library search, new songs from pasted words and word
+  edits that keep slide media and design; audience outputs with dissolves and video backgrounds, a stage view, and
+  an outputs off switch (F12). CI tests it, builds self-contained single-file apps for both, and checks it starts.
+
 ### Changed
 - Forked from Churchfront Screens 0.2.0 as Jesus Nations Screens: new name, bundle identifier
   (`org.jesusnations.screens`), app icon and toolbar mark (a screen showing a cross), and connector name
