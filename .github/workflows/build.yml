@@ -1,0 +1,44 @@
+name: Build
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    # macOS 26: the app uses the macOS 26 SDK (SpeechAnalyzer for the guide track and lyric timing, behind
+    # @available checks), so the runner needs Xcode 26. The app still runs on macOS 14 and later.
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift version
+        run: |
+          xcodebuild -version
+          swift --version
+          xcrun --show-sdk-version
+      - name: Debug build (with self-tests)
+        run: swift build
+      - name: Self-tests (main regression suite, on a throwaway library)
+        run: LIMIT=600 zsh Tools/dev/run_selftests.sh
+      - name: Universal app (Intel and Apple silicon)
+        run: zsh Tools/make_app.sh release
+      - name: Check both architectures are in the app and the connector
+        run: |
+          set -e
+          for bin in "Release/Jesus Nations Screens.app/Contents/MacOS/CueScreens" \
+                     "$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/cuescreens-mcp"; do
+            archs=$(lipo -archs "$bin")
+            echo "$bin: $archs"
+            [[ $archs == *x86_64* && $archs == *arm64* ]] || { echo "::error::$bin is not universal"; exit 1; }
+          done
+          # The minimum macOS the binary asks for: Intel Macs on macOS 14 must be able to open it.
+          vtool -show-build "Release/Jesus Nations Screens.app/Contents/MacOS/CueScreens" | grep -E "architecture|minos"
+      - name: Zip the app
+        run: ditto -c -k --sequesterRsrc --keepParent "Release/Jesus Nations Screens.app" Jesus-Nations-Screens-macOS-universal.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jesus-Nations-Screens-macOS-universal
+          path: Jesus-Nations-Screens-macOS-universal.zip
+          retention-days: 14

@@ -1,0 +1,39 @@
+Jesus Nations Screens
+Based on Churchfront Screens (https://github.com/Churchfront/churchfront-screens),
+licensed under the Apache License, Version 2.0. The files in this project have
+been modified from that original: the app was renamed and rebranded, given its
+own icon and identifiers, and adapted to build for Intel and Apple silicon Macs
+(and, in progress, Windows). Jesus Nations Screens is not affiliated with or
+endorsed by Churchfront LLC.
+
+The original NOTICE follows.
+
+----------------------------------------------------------------------------
+
+Churchfront Screens
+Copyright 2026 Churchfront LLC
+
+This product includes the King James Version of the Bible
+(Resources/Bibles/KJV.json, from github.com/thiagobodruk/bible, en_kjv.json).
+The text is in the public domain in most countries. In the United Kingdom,
+rights in the King James Version are vested in the Crown and administered by
+Cambridge University Press; check those terms before distributing it there.
+
+NDI is a registered trademark of Vizrt NDI AB (https://ndi.video). The NDI
+runtime is not included; Churchfront Screens loads the shared NDI runtime at
+run time when it is installed.
+
+Blackmagic, DeckLink and Desktop Video are trademarks of Blackmagic Design. The
+Desktop Video SDK is not included; see Vendor/DeckLinkSDK/README.md.
+
+ProPresenter is a registered trademark of Renewed Vision, LLC. Churchfront
+Screens is not affiliated with, endorsed by or sponsored by Renewed Vision. It
+reads ProPresenter files only so churches can bring their own songs over.
+
+Other product names mentioned in this project (Keynote, Planning Center, PraiseCharts,
+CCLI, SongSelect, MultiTracks and others) are trademarks of their owners. They are named
+only to describe what Churchfront Screens can import from or connect to; no affiliation
+or endorsement is implied.
+
+"Churchfront" is a registered trademark of Churchfront LLC. The Apache 2.0
+license does not grant permission to use it (section 6).
