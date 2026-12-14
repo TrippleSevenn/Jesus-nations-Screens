@@ -180,36 +180,13 @@ public static class StageLayouts
     public static IReadOnlyList<StageLayout> All(ShowConfig show) =>
         show.Json.Arr("stageLayouts").Objects().Select(o => new StageLayout(o)).ToList();
 
-    /// The layout a stage screen shows, chosen as the Mac app does: the current look's pick for the screen, then the
-    /// screen's own, then the library's first layout, then the built-in one.
-    public static StageLayout For(ShowConfig show, ScreenConfig screen)
+    /// The layout a stage screen shows, chosen as the Mac app does: one an action put up, then the current look's pick
+    /// for the screen, then the screen's own, then the library's first layout, then the built-in one.
+    public static StageLayout For(ShowConfig show, ScreenConfig screen, Live? live = null)
     {
         var layouts = All(show);
-        var id = LookLayoutId(show, screen.Id) ?? screen.StageLayoutId;
+        Guid? id = live is not null && live.StageLayoutOverrides.TryGetValue(screen.Id, out var o) ? o : null;
+        id ??= Looks.For(show, screen.Id).StageLayoutId ?? screen.StageLayoutId;
         return layouts.FirstOrDefault(l => id is not null && l.Id == id) ?? layouts.FirstOrDefault() ?? BuiltIn;
-    }
-
-    /// The current look's stage layout for a screen. Swift writes a dictionary keyed by UUID as a flat array of
-    /// key, value, key, value; an object keyed by the id is read too.
-    public static Guid? LookLayoutId(ShowConfig show, Guid screenId)
-    {
-        var looks = show.Json.Arr("looks").Objects().ToList();
-        var lookId = show.Json.Id("lookID");
-        var look = looks.FirstOrDefault(l => lookId is not null && l.Id("id") == lookId) ?? looks.FirstOrDefault();
-        if (look is null) return null;
-        JsonObject? screenLook = null;
-        switch (look["screens"])
-        {
-            case JsonArray a:
-                for (var i = 0; i + 1 < a.Count; i += 2)
-                    if (a[i] is JsonValue v && v.TryGetValue<string>(out var k) && Guid.TryParse(k, out var g) && g == screenId)
-                        screenLook = a[i + 1] as JsonObject;
-                break;
-            case JsonObject o:
-                foreach (var (k, v) in o)
-                    if (Guid.TryParse(k, out var g) && g == screenId) screenLook = v as JsonObject;
-                break;
-        }
-        return screenLook?.Id("stageLayoutID");
     }
 }

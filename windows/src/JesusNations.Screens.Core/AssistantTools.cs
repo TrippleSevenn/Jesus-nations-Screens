@@ -102,6 +102,13 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
             o["screens"] = new JsonArray(lib.Show.Screens.Select(s => (JsonNode?)s.Name).ToArray());
             o["media_bin_count"] = lib.Show.MediaBin.Count;
             o["timers"] = new JsonArray(Timers.All(lib.Show).Select(t => (JsonNode?)t.Name).ToArray());
+            o["macros"] = new JsonArray(Macro.All(lib.Show).Select(m => (JsonNode?)m.Name).ToArray());
+            o["overlays"] = new JsonArray(Prop.All(lib.Show).Select(m => (JsonNode?)m.Name).ToArray());
+            o["messages"] = new JsonArray(MessageDef.All(lib.Show).Select(m => (JsonNode?)new JsonObject
+            {
+                ["name"] = m.Name, ["fields"] = new JsonArray(m.Fields.Select(f => (JsonNode?)f.Name).ToArray()),
+            }).ToArray());
+            o["looks"] = new JsonArray(Looks.All(lib.Show).Select(m => (JsonNode?)m.Name).ToArray());
             o["live"] = LiveState();
             o["computer"] = "Windows PC";
         }
@@ -223,6 +230,10 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
         if (live.Logo) o["logo"] = true;
         if (live.Next is { } next) o["next_text"] = next.Slide.PlainText;
         if (live.StageMessage is { } sm) o["stage_message"] = sm;
+        if (Looks.Current(lib.Show) is { } look) o["look"] = look.Name;
+        if (live.Message is { } msg) o["message"] = msg.Text;
+        if (live.PropsShown.Count > 0) o["overlays"] = new JsonArray(live.PropsShown.Select(p => (JsonNode?)p.Name).ToArray());
+        if (live.MediaPaused) o["media_paused"] = true;
         // Timers that are running or have run, in seconds as their readout shows them (left, or elapsed).
         var now = DateTime.Now;
         var timers = Timers.All(lib.Show)
@@ -666,6 +677,34 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
             case "clear media" or "clear background": live.ClearMedia(); return Done();
             case "logo" or "clear to logo": live.ClearToLogo(); return Done();
             case "stage" or "hide stage" or "hide stage message" or "clear stage" or "clear stage message": live.SetStageMessage(null); return Done();
+            case "clear props" or "clear prop" or "clear overlays" or "clear overlay": live.ClearProps(); return Done();
+            case "clear messages" or "clear message" or "hide message" or "hide messages" or "message hide" or "message clear": live.HideMessage(); return Done();
+            case "pause media" or "pause": live.Perform(LiveAction.Make("pauseMedia")); return Done();
+            case "resume media" or "resume" or "play": live.Perform(LiveAction.Make("resumeMedia")); return Done();
+        }
+        if (words.Length >= 2 && words[0] == "macro")
+        {
+            var m = Macro.Find(lib.Show, Rest(1)) ?? throw new ToolException(NotFound("macro", Rest(1), Macro.All(lib.Show).Select(x => x.Name)));
+            live.RunMacro(m);
+            return Done();
+        }
+        if (words.Length >= 2 && words[0] is "prop" or "overlay")
+        {
+            var p = Prop.Find(lib.Show, Rest(1)) ?? throw new ToolException(NotFound("overlay", Rest(1), Prop.All(lib.Show).Select(x => x.Name)));
+            live.ToggleProp(p.Id);
+            return Done();
+        }
+        if (words.Length >= 2 && words[0] is "look" or "mode")
+        {
+            var l = Looks.Find(lib.Show, Rest(1)) ?? throw new ToolException(NotFound("look", Rest(1), Looks.All(lib.Show).Select(x => x.Name)));
+            live.SetLook(l.Id);
+            return Done();
+        }
+        if (words.Length >= 2 && words[0] == "message")
+        {
+            var (def, values) = ParseMessage(Rest(1));
+            live.ShowMessage(def.Id, values);
+            return Done();
         }
         if (words.Length >= 2 && words[0] == "stage" && words[1] != "layout")
         {
@@ -761,9 +800,60 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
         return new($"The Windows app does not understand \"{cmd}\". It knows: next, previous, next item, previous item, clear all, " +
                    "clear slide, clear media, logo, outputs on|off|toggle, slide <n>, item <n> [slide <m>], " +
                    "playlist <name> item <n> [slide <m>], presentation <name> [<n>], group <name>, go to <group>, media <name>, " +
-                   "stage <message>, hide stage, timer start|stop|reset|restart [<name>], timer add|subtract <minutes> [<name>].", true);
+                   "stage <message>, hide stage, timer start|stop|reset|restart [<name>], timer add|subtract <minutes> [<name>], " +
+                   "macro <name>, overlay <name>, clear overlays, message <name> [<words> | field=value; ...], hide message, look <name>, " +
+                   "pause media, resume media.", true);
 
         ToolResult Done() => new(Text(LiveState()));
+    }
+
+    private static string NotFound(string kind, string name, IEnumerable<string> names)
+    {
+        var all = names.ToList();
+        return all.Count == 0 ? $"This library has no {kind}s. They are made in the Mac app."
+            : $"No {kind} called {name}. There are {string.Join(", ", all)}.";
+    }
+
+    /// message <name> [<words> | field=value; field=value], as the Mac reads it: the longest message name the words
+    /// start with, then either the value of its only field, or field=value pairs.
+    private (MessageDef Def, JsonObject Values) ParseMessage(string rest)
+    {
+        var defs = MessageDef.All(lib.Show);
+        MessageDef? def = null;
+        foreach (var d in defs)
+        {
+            var n = d.Name.ToLowerInvariant();
+            var lower = rest.ToLowerInvariant();
+            if (n.Length == 0 || !(lower == n || lower.StartsWith(n + " ", StringComparison.Ordinal))) continue;
+            if (def is null || n.Length > def.Name.Length) def = d;
+        }
+        var args = "";
+        if (def is not null) args = rest[def.Name.Length..];
+        else if (rest.IndexOf('=') is var eq and >= 0)
+        {
+            var before = rest[..eq];
+            var cut = Math.Max(0, before.LastIndexOfAny([' ', '\t']));
+            def = MessageDef.Find(lib.Show, rest[..cut]);
+            args = rest[cut..];
+        }
+        else def = MessageDef.Find(lib.Show, rest);
+        if (def is null) throw new ToolException(NotFound("message", rest, defs.Select(x => x.Name)));
+        var values = new JsonObject();
+        var fields = def.Fields.Select(f => f.Name).ToList();
+        args = args.Trim();
+        if (args.Length > 0)
+        {
+            if (args.Contains('='))
+                foreach (var pair in args.Split([';', '|', '&']))
+                {
+                    var kv = pair.Split('=', 2).Select(x => x.Trim()).ToArray();
+                    if (kv.Length != 2 || kv[0].Length == 0) continue;
+                    var key = fields.FirstOrDefault(f => string.Equals(f, kv[0], StringComparison.OrdinalIgnoreCase)) ?? kv[0];
+                    values[key] = kv[1];
+                }
+            else if (fields.Count > 0) values[fields[0]] = args;
+        }
+        return (def, values);
     }
 
     private static int SlideAfter(string[] words, int at) =>
@@ -944,7 +1034,7 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
          "inputSchema":{"type":"object","properties":{
            "presentation":{"type":"string"},"media":{"type":"string"},
            "slides":{"type":"array","items":{"type":"integer"},"description":"1 based, play order; omit for every slide"}},"required":["presentation","media"]}},
-        {"name":"live","description":"Control the screens right now. One command per call: next, previous, next item, previous item, clear all, clear slide, clear media, logo, outputs on|off|toggle, slide <n>, item <n> [slide <m>], playlist <name> item <n> [slide <m>], presentation <name> [<n>], group <name>, go to <group>, media <media bin item>, stage <message> (words for the stage screens only), hide stage, timer start|stop|reset|restart [<name>], timer add|subtract <minutes> [<name>]. Returns what is on the screens after it.",
+        {"name":"live","description":"Control the screens right now. One command per call: next, previous, next item, previous item, clear all, clear slide, clear media, logo, outputs on|off|toggle, slide <n>, item <n> [slide <m>], playlist <name> item <n> [slide <m>], presentation <name> [<n>], group <name>, go to <group>, media <media bin item>, stage <message> (words for the stage screens only), hide stage, timer start|stop|reset|restart [<name>], timer add|subtract <minutes> [<name>], macro <name>, overlay <name> (puts it up or takes it down), clear overlays, message <name> [<words> | field=value; field=value], hide message, look <name>, pause media, resume media. Returns what is on the screens after it.",
          "inputSchema":{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}},
         {"name":"open","description":"Show a presentation or playlist on the operator's screen (does not change what is live).",
          "inputSchema":{"type":"object","properties":{"presentation":{"type":"string"},"playlist":{"type":"string"}},"required":[]}}

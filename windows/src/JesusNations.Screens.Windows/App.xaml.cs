@@ -18,6 +18,7 @@ public partial class App : Application
 
     private DispatcherTimer? lockTimer;
     private DispatcherTimer? saveTimer;
+    private DispatcherTimer? liveTimer;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -63,7 +64,11 @@ public partial class App : Application
         saveTimer.Start();
 
         Live = new Live(Library);
-        Renderer = new SlideRenderer(Library);
+        Renderer = new SlideRenderer(Library) { FillTokens = text => TextTokens.Fill(text, DateTime.Now, Library.Show, Live) };
+        // Timer cues run as a timer passes their time.
+        liveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        liveTimer.Tick += (_, _) => Live.Tick(DateTime.Now);
+        liveTimer.Start();
         Outputs = new OutputManager(Library, Live, Renderer, Settings);
 
         var main = new MainWindow();

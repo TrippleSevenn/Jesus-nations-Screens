@@ -19,7 +19,14 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   format), group, next group and item name, in each item's box, font, colour, fill and border.
 - Windows runs the Mac's timers (countdowns, countdowns to a time of day, elapsed timers and countdowns to the next
   service) and sends stage messages: start, stop and reset in the operator window, quick stage messages as on the
-  Mac, both drawn on stage screens, and the connector's `timer` and `stage` live commands. Timer cues don't run yet.
+  Mac, both drawn on stage screens, and the connector's `timer` and `stage` live commands.
+- Windows runs what the Mac sets up to happen: a slide's actions when it goes live, timer cues as a timer passes
+  them, and macros (with their waits), from a Controls tab or the connector. Steps the PC can't do (music, MIDI and
+  network sends, canvases) are skipped and kept.
+- Windows shows overlays (with their auto clear) and audience messages (fill in the fields, show, hide), switches
+  looks (each screen's layers and theme, and the stage layout), and fills live words in slides and overlays
+  ({time}, {date}, {day}, {timer:Name}) each second. The connector takes `macro`, `overlay`, `message`, `look`,
+  `pause media` and `resume media`, and `get_now` and `get_show` report them, as on the Mac.
 
 ### Changed
 - Forked from Churchfront Screens 0.2.0 as Jesus Nations Screens: new name, bundle identifier
@@ -30,6 +37,7 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   the signing identity and notary profile from `IDENTITY` and `PROFILE`.
 
 ### Fixed
+- Windows: a number set by the app itself (not read from a file) was read back as zero.
 - Windows: the item on screen keeps its place when its playlist is reordered or edited, so Next carries on from it.
 
 ## 0.2.0 - 2026-12-01

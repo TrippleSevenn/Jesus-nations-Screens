@@ -7,56 +7,144 @@ using JesusNations.Screens.Core;
 
 namespace JesusNations.Screens.Windows;
 
-/// What one audience screen shows: the media layer, then the slide layer, each dissolving to its next state over
-/// the show's transition time. The media layer is only rebuilt when the media changes, so a looping background
-/// keeps playing from slide to slide.
+/// What one audience screen shows, as its screen's look allows: the media layer, then the slide layer, each dissolving
+/// to its next state over the show's transition time, then any overlays and the message. The media layer is only rebuilt
+/// when the media changes, so a looping background keeps playing from slide to slide.
 public sealed class AudienceView : Grid
 {
     private readonly Library lib;
     private readonly Live live;
     private readonly SlideRenderer renderer;
     private readonly bool playsVideo;
+    private readonly Guid? screenId;
     private readonly Grid mediaLayer = new();
     private readonly Grid slideLayer = new();
+    private readonly Grid propsLayer = new();
+    private readonly Grid messageLayer = new();
+    private readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromSeconds(1) };
     private string? mediaKey;
-    private int shownRevision = -1;
+    private string? slideKey;
+    private string? propsKey;
+    private string? messageKey;
+    private bool paused;
 
     /// `playsVideo` is false for the operator's small preview: it shows a marker in place of video, so the sound
-    /// and the decoding happen once, on the real outputs.
-    public AudienceView(Library library, Live live, SlideRenderer renderer, bool playsVideo)
+    /// and the decoding happen once, on the real outputs. `screenId` picks the look's layers and theme; the preview
+    /// (null) shows every layer.
+    public AudienceView(Library library, Live live, SlideRenderer renderer, bool playsVideo, Guid? screenId = null)
     {
         lib = library;
         this.live = live;
         this.renderer = renderer;
         this.playsVideo = playsVideo;
+        this.screenId = screenId;
         Background = Brushes.Black;
         ClipToBounds = true;
         Children.Add(mediaLayer);
         Children.Add(slideLayer);
+        Children.Add(propsLayer);
+        Children.Add(messageLayer);
+        // Live words ({time}, {timer:Name}) move on once a second.
+        tick.Tick += (_, _) => { TickingText.TickAll(slideLayer); TickingText.TickAll(propsLayer); TickingText.TickAll(messageLayer); };
+        Loaded += (_, _) => tick.Start();
+        Unloaded += (_, _) => tick.Stop();
         Update(animate: false);
+    }
+
+    private ScreenLook Look
+    {
+        get
+        {
+            if (screenId is not { } id) return ScreenLook.Everything;
+            return Looks.For(lib.Show, id);
+        }
     }
 
     public void Update(bool animate = true)
     {
-        if (live.Revision == shownRevision) return;
-        shownRevision = live.Revision;
-        var media = live.ShownMedia;
+        var look = Look;
+        var layers = look.Layers.ToHashSet();
+        // A screen that shows songs' words alone (a key) leaves the media out while a song is live.
+        if (look.SongsWordsOnly && live.Slide is not null && live.Presentation?.Kind == PresentationKind.Song) layers.Remove(Layer.Media);
+        var media = layers.Contains(Layer.Media) ? live.ShownMedia : null;
 
         var key = media is null ? null : media.Id + "|" + media.Path;
         if (key != mediaKey)
         {
             mediaKey = key;
+            paused = false;
             // Straight onto the screen, cropped to fill it whatever its shape.
             FrameworkElement? next = media is null ? null
                 : new Border { Background = Brushes.Black, Child = renderer.Media(media, live: playsVideo, muted: !playsVideo) };
             Swap(mediaLayer, next, animate ? lib.Show.MediaFade : 0);
         }
+        if (live.MediaPaused != paused)
+        {
+            paused = live.MediaPaused;
+            Pause(mediaLayer, paused);
+        }
 
-        FrameworkElement? slide = live.Slide is { } s
-            ? SlideRenderer.Fit(renderer.SlideCanvas(s, live.Theme ?? lib.DefaultTheme, drawThemeBackground: media is null, live: playsVideo),
-                Brushes.Transparent)
-            : null;
-        Swap(slideLayer, slide, animate ? lib.Show.SlideFade : 0);
+        // The slide: the look's theme (and the slide's words alone) when it sets one, else the presentation's.
+        var theme = look.ThemeId is { } tid && live.Presentation is { } lp
+            ? lib.Theme(lp.Json.Id("streamThemeID")) ?? lib.Theme(tid) ?? live.Theme ?? lib.DefaultTheme
+            : live.Theme ?? lib.DefaultTheme;
+        var slide = layers.Contains(Layer.Slide) ? live.Slide : null;
+        if (slide is not null && look.ThemeId is not null) slide = slide.Flattened();
+        var sKey = slide is null ? null : $"{live.Revision}|{theme.Id}|{media is null}|{look.ThemeId}";
+        if (sKey != slideKey)
+        {
+            slideKey = sKey;
+            FrameworkElement? shown = slide is null ? null
+                : SlideRenderer.Fit(renderer.SlideCanvas(slide, theme, drawThemeBackground: media is null, live: playsVideo), Brushes.Transparent);
+            Swap(slideLayer, shown, animate ? lib.Show.SlideFade : 0);
+        }
+
+        // Overlays, each on its own, fading in and out.
+        var props = layers.Contains(Layer.Props) ? live.PropsShown : Array.Empty<Prop>();
+        var pKey = string.Join(",", props.Select(p => p.Id));
+        if (pKey != propsKey)
+        {
+            propsKey = pKey;
+            var shownIds = propsLayer.Children.OfType<FrameworkElement>().Where(c => c.Opacity > 0 || c.HasAnimatedProperties).Select(c => c.Tag).OfType<Guid>().ToHashSet();
+            foreach (var c in propsLayer.Children.OfType<FrameworkElement>().ToList())
+                if (c.Tag is Guid id && props.All(p => p.Id != id)) FadeOut(propsLayer, c, animate ? lib.Show.SlideFade : 0);
+            foreach (var p in props.Where(p => !shownIds.Contains(p.Id)))
+            {
+                var canvas = renderer.PropCanvas(p, lib.DefaultTheme, playsVideo);
+                var e = SlideRenderer.Fit(canvas, Brushes.Transparent);
+                e.Tag = p.Id;
+                FadeIn(propsLayer, e, animate ? lib.Show.SlideFade : 0);
+            }
+        }
+
+        // The message bar.
+        var message = layers.Contains(Layer.Messages) ? live.Message : null;
+        var def = message is null ? null : MessageDef.All(lib.Show).FirstOrDefault(m => m.Id == message.Id);
+        var mKey = message is null || def is null ? null : $"{message.Id}|{message.Text}";
+        if (mKey != messageKey)
+        {
+            messageKey = mKey;
+            FrameworkElement? bar = message is null || def is null ? null
+                : SlideRenderer.Fit(renderer.MessageCanvas(def, message.Text), Brushes.Transparent);
+            Swap(messageLayer, bar, animate ? lib.Show.SlideFade : 0);
+        }
+    }
+
+    private static void FadeIn(Grid layer, FrameworkElement e, double seconds)
+    {
+        layer.Children.Add(e);
+        if (seconds <= 0) return;
+        e.Opacity = 0;
+        e.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromSeconds(seconds)));
+    }
+
+    private static void FadeOut(Grid layer, FrameworkElement e, double seconds)
+    {
+        e.Tag = null;
+        if (seconds <= 0) { Remove(layer, e); return; }
+        var fade = new DoubleAnimation(0, TimeSpan.FromSeconds(seconds));
+        fade.Completed += (_, _) => Remove(layer, e);
+        e.BeginAnimation(OpacityProperty, fade);
     }
 
     /// Fades the layer's current content out and the new one in, then lets the old one go.
@@ -95,6 +183,13 @@ public sealed class AudienceView : Grid
         if (d is Border { Child: { } c }) StopVideo(c);
         if (d is Viewbox { Child: { } v }) StopVideo(v);
     }
+
+    /// Holds or carries on every video in the layer.
+    private static void Pause(DependencyObject d, bool pause)
+    {
+        if (d is MediaElement m) { if (pause) m.Pause(); else m.Play(); return; }
+        foreach (var child in LogicalTreeHelper.GetChildren(d).OfType<DependencyObject>()) Pause(child, pause);
+    }
 }
 
 /// A stage screen for the band and the pastor, drawn from the stage layout designed on the Mac: each item in its box
@@ -130,7 +225,7 @@ public sealed class StageView : Grid
     public void Update()
     {
         var screen = lib.Show.Screens.FirstOrDefault(s => s.Id == screenId);
-        var layout = screen is null ? StageLayouts.BuiltIn : StageLayouts.For(lib.Show, screen);
+        var layout = screen is null ? StageLayouts.BuiltIn : StageLayouts.For(lib.Show, screen, live);
         var key = layout.Json.ToJsonString();
         if (key != layoutKey)
         {

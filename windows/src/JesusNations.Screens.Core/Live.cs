@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace JesusNations.Screens.Core;
 
 /// What is on the screens now. Layers stack bottom to top: media, then the slide. Outputs and the operator window
@@ -67,9 +69,10 @@ public sealed class Live
         var s = order[index].Slide;
         Slide = s;
         Theme = lib.ThemeFor(p);
-        if (s.Media is { Kind: not MediaKind.Audio } m) Media = m;
+        if (s.Media is { Kind: not MediaKind.Audio } m) { Media = m; MediaPaused = false; }
         Revision++;
         Changed?.Invoke();
+        if (s.Actions.Count > 0) Run(s.Actions);
     }
 
     /// A playlist item: a presentation's first slide, or media on the media layer.
@@ -103,6 +106,7 @@ public sealed class Live
     {
         if (m.Kind == MediaKind.Audio) return;   // audio has its own deck; not on the screens
         Media = m;
+        MediaPaused = false;
         Revision++;
         Changed?.Invoke();
     }
@@ -172,6 +176,214 @@ public sealed class Live
     {
         for (var i = from; i >= 0 && i < order.Count; i += step) if (order[i].Slide.Enabled) return i;
         return -1;
+    }
+
+    // MARK: Actions and macros
+
+    /// Video on the media layer is held (Pause media) until resumed or replaced.
+    public bool MediaPaused { get; private set; }
+    /// The macro run last, and the last "moment" macro (Worship, Sermon), for the operator's buttons.
+    public Guid? LastMacroId { get; private set; }
+    public Guid? MomentId { get; private set; }
+    /// Stage layouts put up by an action, per stage screen, until the look changes.
+    public IReadOnlyDictionary<Guid, Guid> StageLayoutOverrides => stageLayouts;
+    private readonly Dictionary<Guid, Guid> stageLayouts = new();
+
+    /// How a macro's Wait step waits. Tests swap it for one that doesn't.
+    public Func<double, Task> Delay { get; set; } = seconds => Task.Delay(TimeSpan.FromSeconds(Math.Max(0, seconds)));
+
+    private int runGeneration;
+
+    /// Runs actions in order, waiting at each Wait. Clear All or Clear to Logo from elsewhere stops a run part way;
+    /// a run that clears goes on with the rest of its own actions.
+    public async void Run(IReadOnlyList<LiveAction> actions)
+    {
+        var gen = runGeneration;
+        foreach (var a in actions)
+        {
+            if (gen != runGeneration) return;
+            if (a.Case == "wait") { await Delay(Json.Num(a.Values["_0"]) ?? 0); continue; }
+            Perform(a);
+            if (a.Case is "clearAll" or "clearToLogo") gen = runGeneration;
+        }
+    }
+
+    public void RunMacro(Macro m)
+    {
+        LastMacroId = m.Id;
+        if (m.Moment) MomentId = m.Id;
+        Changed?.Invoke();
+        Run(m.Actions);
+    }
+
+    /// One action. False for the kinds the Windows app doesn't run.
+    public bool Perform(LiveAction a)
+    {
+        var v = a.Values;
+        switch (a.Case)
+        {
+            case "next": GoNext(); return true;
+            case "previous": GoPrevious(); return true;
+            case "nextItem": NextItem(); return true;
+            case "previousItem": PreviousItem(); return true;
+            case "triggerSlide":
+                if (lib.Presentation(v.Id("presentation")) is not { } tp) return true;
+                // From the live service when it holds this presentation, else on its own.
+                var at = ItemHolding(tp.Id);
+                Fire(tp, (int)v.Num("index", 0), at >= 0 ? PlaylistId : null, at);
+                return true;
+            case "triggerPlaylistItem":
+                if (lib.Playlist(v.Id("playlist")) is not { } pl) return true;
+                var item = (int)v.Num("item", 0);
+                if (item < 0 || item >= pl.Items.Count) return true;
+                var it = pl.Items[item];
+                if (it.Kind == PlaylistItemKind.Media && it.Media is { } im) { PlayMedia(im); return true; }
+                if (lib.Presentation(it.PresentationId) is { } ip) Fire(ip, (int)v.Num("slide", 0), pl.Id, item);
+                return true;
+            case "triggerGroup": TriggerGroup(v.Str("name", "")); return true;
+            case "clearAll": ClearAll(); return true;
+            case "clearToLogo": ClearToLogo(); return true;
+            case "clear":
+                switch (a.Str0)
+                {
+                    case "slide": ClearSlide(); break;
+                    case "media": ClearMedia(); break;
+                    case "props": ClearProps(); break;
+                    case "messages": HideMessage(); break;
+                    case "announcements": break;
+                }
+                return true;
+            case "setStageLayout":
+                if (StageLayouts.All(lib.Show).All(l => l.Id != v.Id("layout"))) return true;
+                var only = v.Id("screen");
+                foreach (var sc in lib.Show.Screens.Where(sc => sc.Role == ScreenRole.Stage && (only is null || sc.Id == only)))
+                    stageLayouts[sc.Id] = v.Id("layout")!.Value;
+                Changed?.Invoke();
+                return true;
+            case "setLook":
+                if (a.Id0 is { } look) SetLook(look);
+                return true;
+            case "macro":
+                if (Macro.All(lib.Show).FirstOrDefault(m => m.Id == a.Id0) is { } macro) RunMacro(macro);
+                return true;
+            case "toggleProp": if (a.Id0 is { } prop) ToggleProp(prop); return true;
+            case "showMessage":
+                if (a.Id0 is { } msg) ShowMessage(msg, v["_1"] as JsonObject);
+                return true;
+            case "hideMessage": HideMessage(); return true;
+            case "stageMessage": SetStageMessage(a.Str0); return true;
+            case "hideStageMessage": SetStageMessage(null); return true;
+            case "startTimer": if (a.Id0 is { } t1) StartTimer(t1); return true;
+            case "stopTimer": if (a.Id0 is { } t2) StopTimer(t2); return true;
+            case "resetTimer": if (a.Id0 is { } t3) ResetTimer(t3); return true;
+            case "playMedia": if (MediaRef.From(v["_0"]) is { } pm) PlayMedia(pm); return true;
+            case "pauseMedia": MediaPaused = true; Changed?.Invoke(); return true;
+            case "resumeMedia": MediaPaused = false; Changed?.Invoke(); return true;
+            default: return false;
+        }
+    }
+
+    /// The live playlist's item that holds a presentation: the live item if it does, else its first.
+    private int ItemHolding(Guid presentation)
+    {
+        if (Playlist is not { } pl) return -1;
+        var items = pl.Items;
+        if (ItemIndex >= 0 && ItemIndex < items.Count && items[ItemIndex].PresentationId == presentation) return ItemIndex;
+        return items.ToList().FindIndex(i => i.PresentationId == presentation);
+    }
+
+    /// "Chorus" in the live presentation: the exact name after the live slide, then anywhere; then the next group that
+    /// starts with it ("verse" finds the next verse). Always the group's first slide.
+    public void TriggerGroup(string name)
+    {
+        if (Presentation is not { } p) return;
+        var o = Order;
+        var from = Slide is null ? -1 : Index;
+        bool First(PlaySlide s) => s.Index == 0 || o[s.Index - 1].Group.Id != s.Group.Id;
+        bool Exact(PlaySlide s) => string.Equals(s.Group.Name, name.Trim(), StringComparison.OrdinalIgnoreCase);
+        bool Prefix(PlaySlide s) => s.Group.Name.StartsWith(name.Trim(), StringComparison.OrdinalIgnoreCase);
+        var hit = o.FirstOrDefault(s => s.Index > from && Exact(s) && First(s))
+                  ?? o.FirstOrDefault(s => Exact(s) && First(s))
+                  ?? o.FirstOrDefault(s => s.Index > from && Prefix(s) && First(s))
+                  ?? o.FirstOrDefault(s => Prefix(s) && First(s));
+        if (hit is not null) Fire(p, hit.Index, PlaylistId, ItemIndex);
+    }
+
+    private readonly Dictionary<Guid, double> lastTimerValues = new();
+
+    /// Called a few times a second: runs each running timer's cues as it passes their time.
+    public void Tick(DateTime now)
+    {
+        foreach (var def in Timers.All(lib.Show))
+        {
+            var cues = TimerCue.All(def);
+            if (cues.Count == 0) continue;
+            if (TimerRunFor(def.Id)?.Running != true) { lastTimerValues.Remove(def.Id); continue; }
+            var value = TimerValue(def, now);
+            var had = lastTimerValues.TryGetValue(def.Id, out var was);
+            lastTimerValues[def.Id] = value;
+            if (!had) continue;
+            foreach (var cue in cues)
+            {
+                var passed = def.Kind == TimerKind.Elapsed ? was < cue.At && value >= cue.At : was > cue.At && value <= cue.At;
+                if (passed) Run(cue.Actions);
+            }
+        }
+    }
+
+    // MARK: Overlays, messages and looks
+
+    private readonly HashSet<Guid> props = new();
+    private readonly Dictionary<Guid, int> propShowings = new();
+    /// The overlays up now, in the library's order.
+    public IReadOnlyList<Prop> PropsShown => Prop.All(lib.Show).Where(p => props.Contains(p.Id)).ToList();
+    public bool PropIsUp(Guid id) => props.Contains(id);
+
+    /// Puts an overlay up, or takes it down. One with an auto clear time takes itself down then, unless it was taken
+    /// down and put up again meanwhile.
+    public void ToggleProp(Guid id)
+    {
+        if (!props.Remove(id))
+        {
+            if (Prop.All(lib.Show).FirstOrDefault(p => p.Id == id) is not { } prop) return;
+            props.Add(id);
+            var showing = propShowings[id] = propShowings.GetValueOrDefault(id) + 1;
+            if (prop.AutoClear is { } secs) TakeDownLater(id, showing, secs);
+        }
+        Changed?.Invoke();
+    }
+
+    private async void TakeDownLater(Guid id, int showing, double seconds)
+    {
+        await Delay(seconds);
+        if (propShowings.GetValueOrDefault(id) == showing && props.Remove(id)) Changed?.Invoke();
+    }
+
+    public void ClearProps() { props.Clear(); Changed?.Invoke(); }
+
+    /// The message on the audience screens; null when none.
+    public LiveMessage? Message { get; private set; }
+
+    public void ShowMessage(Guid id, JsonObject? values)
+    {
+        if (MessageDef.All(lib.Show).FirstOrDefault(m => m.Id == id) is not { } def) return;
+        var dict = new Dictionary<string, string>();
+        if (values is not null) foreach (var (k, v) in values) if (v is JsonValue jv && jv.TryGetValue<string>(out var str)) dict[k] = str;
+        Message = new LiveMessage(id, def.Render(dict));
+        Changed?.Invoke();
+    }
+
+    public void HideMessage() { Message = null; Changed?.Invoke(); }
+
+    /// Changes the current look (saved in the library, as on the Mac). It puts each stage screen back on its look's layout.
+    public void SetLook(Guid id)
+    {
+        if (!Looks.All(lib.Show).Any(l => l.Id == id)) return;
+        lib.Show.Json["lookID"] = Json.IdString(id);
+        lib.MarkShowChanged();
+        stageLayouts.Clear();
+        Revision++;
+        Changed?.Invoke();
     }
 
     // MARK: Timers and the stage message
@@ -244,9 +456,12 @@ public sealed class Live
 
     public void ClearAll()
     {
+        runGeneration++;
         Slide = null;
         Media = null;
         Logo = false;
+        props.Clear();
+        Message = null;
         Revision++;
         Changed?.Invoke();
     }
@@ -254,9 +469,12 @@ public sealed class Live
     /// Clears everything and puts the library's logo up, when it has one.
     public void ClearToLogo()
     {
+        runGeneration++;
         Slide = null;
         Media = null;
-        Logo = true;
+        Logo = lib.Show.Logo is not null;
+        props.Clear();
+        Message = null;
         Revision++;
         Changed?.Invoke();
     }

@@ -20,8 +20,146 @@
       "id" : "1F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9",
       "name" : "Rehearsal",
       "screens" : [
-
+        "33333333-3333-4333-8333-333333333333",
+        {
+          "layers" : [
+            "slide"
+          ],
+          "songsWordsOnly" : false,
+          "themeID" : "12121212-0000-4000-8000-000000000001"
+        }
       ]
+    }
+  ],
+  "macros" : [
+    {
+      "actions" : [
+        {
+          "clear" : {
+            "_0" : "slide"
+          }
+        },
+        {
+          "startTimer" : {
+            "_0" : "FFFFFFFF-0000-4000-8000-000000000001"
+          }
+        },
+        {
+          "wait" : {
+            "_0" : 5
+          }
+        },
+        {
+          "stageMessage" : {
+            "_0" : "Go"
+          }
+        }
+      ],
+      "color" : {
+        "a" : 1,
+        "b" : 0.2,
+        "g" : 0.8,
+        "r" : 0.2
+      },
+      "id" : "ABABABAB-0000-4000-8000-000000000001",
+      "moment" : true,
+      "name" : "Worship"
+    },
+    {
+      "actions" : [
+        {
+          "sendMIDI" : {
+            "channel" : 1,
+            "kind" : "noteOn",
+            "number" : 60,
+            "port" : "",
+            "value" : 127
+          }
+        },
+        {
+          "toggleProp" : {
+            "_0" : "CDCDCDCD-0000-4000-8000-000000000001"
+          }
+        }
+      ],
+      "color" : {
+        "a" : 1,
+        "b" : 1,
+        "g" : 1,
+        "r" : 1
+      },
+      "id" : "ABABABAB-0000-4000-8000-000000000002",
+      "moment" : false,
+      "name" : "Logo bug"
+    }
+  ],
+  "messages" : [
+    {
+      "box" : {
+        "h" : 120,
+        "w" : 1920,
+        "x" : 0,
+        "y" : 960
+      },
+      "fill" : {
+        "a" : 0.75,
+        "b" : 0,
+        "g" : 0,
+        "r" : 0
+      },
+      "id" : "BCBCBCBC-0000-4000-8000-000000000001",
+      "name" : "Parent",
+      "style" : {
+        "size" : 60
+      },
+      "template" : "{Name}, please come to the {Room=kids} room"
+    },
+    {
+      "box" : {
+        "h" : 120,
+        "w" : 1920,
+        "x" : 0,
+        "y" : 960
+      },
+      "fill" : {
+        "a" : 0.75,
+        "b" : 0,
+        "g" : 0,
+        "r" : 0
+      },
+      "id" : "BCBCBCBC-0000-4000-8000-000000000002",
+      "name" : "Parent pickup",
+      "style" : {
+        "size" : 60
+      },
+      "template" : "Pickup for {Number} at {time}"
+    }
+  ],
+  "props" : [
+    {
+      "autoClear" : 10,
+      "elements" : [
+        {
+          "box" : {
+            "h" : 100,
+            "w" : 300,
+            "x" : 1600,
+            "y" : 40
+          },
+          "id" : "CDCDCDCD-0000-4000-8000-0000000000E1",
+          "kind" : "text",
+          "text" : "{time}"
+        }
+      ],
+      "id" : "CDCDCDCD-0000-4000-8000-000000000001",
+      "name" : "Clock bug"
+    },
+    {
+      "elements" : [
+
+      ],
+      "id" : "CDCDCDCD-0000-4000-8000-000000000002",
+      "name" : "Live"
     }
   ],
   "screens" : [
@@ -117,8 +255,8 @@
           },
           "color" : {
             "a" : 1,
-            "b" : 0.97647058823529409,
-            "g" : 0.90588235294117647,
+            "b" : 0.9764705882352941,
+            "g" : 0.9058823529411765,
             "r" : 0.792156862745098
           },
           "id" : "EEEEEEEE-0000-4000-8000-000000000002",
@@ -243,7 +381,16 @@
     {
       "allowsOverrun" : true,
       "cues" : [
-
+        {
+          "actions" : [
+            {
+              "stageMessage" : {
+                "_0" : "Half a minute"
+              }
+            }
+          ],
+          "at" : 30
+        }
       ],
       "duration" : 300,
       "id" : "FFFFFFFF-0000-4000-8000-000000000001",

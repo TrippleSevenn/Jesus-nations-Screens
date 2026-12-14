@@ -73,6 +73,29 @@
                      MouseDoubleClick="LibraryList_MouseDoubleClick" />
           </DockPanel>
         </TabItem>
+        <TabItem Header="Controls">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Background="{StaticResource Panel}">
+            <StackPanel Margin="10,8">
+              <TextBlock Text="LOOK" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,0,0,4" />
+              <ComboBox x:Name="LookPicker" SelectionChanged="LookPicker_SelectionChanged"
+                        ToolTip="Which layers each screen shows; looks are made in the Mac app" />
+              <TextBlock Text="MACROS" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,14,0,4" />
+              <TextBlock x:Name="NoMacros" Text="No macros yet. Make them in the Mac app." Foreground="{StaticResource InkSubtle}" FontSize="12" TextWrapping="Wrap" />
+              <WrapPanel x:Name="MacroButtons" />
+              <TextBlock Text="OVERLAYS" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,14,0,4" />
+              <TextBlock x:Name="NoProps" Text="No overlays yet. Make them in the Mac app." Foreground="{StaticResource InkSubtle}" FontSize="12" TextWrapping="Wrap" />
+              <WrapPanel x:Name="PropButtons" />
+              <TextBlock Text="MESSAGE" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,14,0,4" />
+              <TextBlock x:Name="NoMessages" Text="No messages yet. Make them in the Mac app." Foreground="{StaticResource InkSubtle}" FontSize="12" TextWrapping="Wrap" />
+              <ComboBox x:Name="MessagePicker" SelectionChanged="MessagePicker_SelectionChanged" />
+              <StackPanel x:Name="MessageFields" Margin="0,4,0,0" />
+              <StackPanel x:Name="MessageButtons" Orientation="Horizontal" Margin="0,4,0,0">
+                <Button Content="Show" Click="ShowMessage_Click" ToolTip="Show this message on the audience screens" />
+                <Button Content="Hide" Click="HideMessage_Click" ToolTip="Take the message down" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
       </TabControl>
       <GridSplitter Grid.Column="1" Width="4" Background="{StaticResource Line}" HorizontalAlignment="Stretch" />
 

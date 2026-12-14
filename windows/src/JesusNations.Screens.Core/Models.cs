@@ -240,6 +240,17 @@ public sealed class Slide
     public string Notes { get => Json.Str("notes", ""); set => Json["notes"] = value; }
     public MediaRef? Media => MediaRef.From(Json["media"]);
     public bool Enabled => Json.Bool("enabled", true);
+    /// The slide's words alone, in one box styled by the theme, with no background: how a look's theme (a stream's
+    /// lower third) shows a slide, as on the Mac.
+    public Slide Flattened()
+    {
+        var words = string.Join("\n", Elements.Where(e => e.Kind == ElementKind.Text && e.Text.Trim().Length > 0).Select(e => e.Text));
+        var s = MakeText(words);
+        if (words.Length == 0) s.Json["elements"] = new JsonArray();
+        return s;
+    }
+    /// What runs when the slide goes live (start a timer, a stage message, a macro ...).
+    public IReadOnlyList<LiveAction> Actions => LiveAction.List(Json["actions"]);
     public double? AutoAdvance => Json.Num("autoAdvance");
     public Rgba? Background => Rgba.From(Json["background"]);
     public string? Chords => Json.Str("chords");

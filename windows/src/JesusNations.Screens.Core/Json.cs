@@ -38,6 +38,11 @@ public static class Json
     {
         if (n is not JsonValue v) return null;
         if (v.TryGetValue<double>(out var d)) return d;
+        // Values made in memory keep their own type (an int stays an int).
+        if (v.TryGetValue<int>(out var i)) return i;
+        if (v.TryGetValue<long>(out var l)) return l;
+        if (v.TryGetValue<float>(out var f)) return f;
+        if (v.TryGetValue<decimal>(out var m)) return (double)m;
         if (v.TryGetValue<JsonElement>(out var e) && e.ValueKind == JsonValueKind.Number) return e.GetDouble();
         return null;
     }

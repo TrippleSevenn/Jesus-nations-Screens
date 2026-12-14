@@ -17,6 +17,9 @@ public sealed class SlideRenderer
     private readonly Library lib;
     public SlideRenderer(Library library) => lib = library;
 
+    /// Fills live words ({time}, {date}, {timer:Name}) in text; null leaves them as typed.
+    public Func<string, string>? FillTokens { get; set; }
+
     /// The slide's canvas, unscaled (1920 x 1080). `drawThemeBackground` is false when media is on the media layer:
     /// a theme's background never covers the media a slide fires.
     public FrameworkElement SlideCanvas(Slide slide, Theme theme, bool drawThemeBackground, bool live, bool showsSlideMedia = false)
@@ -36,6 +39,28 @@ public sealed class SlideRenderer
         return canvas;
     }
 
+    /// An overlay's elements on a clear canvas, styled by the library's first theme where they don't set their own.
+    public FrameworkElement PropCanvas(Prop prop, Theme theme, bool live)
+    {
+        var canvas = new System.Windows.Controls.Canvas { Width = Core.Canvas.Width, Height = Core.Canvas.Height, ClipToBounds = true };
+        foreach (var e in prop.Elements) Add(canvas, Element(e, theme, live), e.Box, e.Rotation, e.Opacity);
+        return canvas;
+    }
+
+    /// A message: its words in its box, style and fill, on a clear canvas.
+    public FrameworkElement MessageCanvas(MessageDef def, string text)
+    {
+        var canvas = new System.Windows.Controls.Canvas { Width = Core.Canvas.Width, Height = Core.Canvas.Height, ClipToBounds = true };
+        var e = new SlideElement(new System.Text.Json.Nodes.JsonObject
+        {
+            ["kind"] = "text", ["text"] = text, ["box"] = def.Box.ToJson(),
+            ["style"] = def.Json["style"]?.DeepClone() ?? new System.Text.Json.Nodes.JsonObject(),
+            ["fill"] = def.Fill.ToJson(),
+        });
+        Add(canvas, Element(e, lib.DefaultTheme, live: true), e.Box);
+        return canvas;
+    }
+
     /// A canvas-sized thing scaled to fill its space, letterboxed in black.
     public static FrameworkElement Fit(FrameworkElement content, Brush? background = null) =>
         new Border { Background = background ?? Brushes.Black, Child = new Viewbox { Stretch = Stretch.Uniform, Child = content } };
@@ -47,7 +72,11 @@ public sealed class SlideRenderer
         switch (e.Kind)
         {
             case ElementKind.Text:
-                return TextBox(e, e.StyleWith(theme));
+                var style = e.StyleWith(theme);
+                // Live words ({time}, {timer:Countdown}) are redrawn as they change.
+                if (FillTokens is { } fill && TextTokens.Ticks(e.Text))
+                    return new TickingText(text => TextBox(e, style, text), e.Text, fill);
+                return TextBox(e, style);
             case ElementKind.Shape:
                 return Shape(e);
             case ElementKind.Image:
@@ -63,10 +92,10 @@ public sealed class SlideRenderer
     /// Words in their box, drawn as the Mac app draws them: a box behind each line, then the outline (copies of the
     /// words offset all round, in the outline colour), then the words in their colour or gradient; the shadow and
     /// glow fall from the words and their outline together.
-    private static FrameworkElement TextBox(SlideElement e, TextStyle style)
+    private static FrameworkElement TextBox(SlideElement e, TextStyle style, string? text = null)
     {
         var box = e.Box;
-        var words = style.Cased(e.Text);
+        var words = style.Cased(text ?? e.Text);
 
         TextBlock Words(Brush brush)
         {
@@ -290,5 +319,38 @@ public sealed class SlideRenderer
         if (rotation != 0) { e.RenderTransformOrigin = new Point(0.5, 0.5); e.RenderTransform = new RotateTransform(rotation); }
         if (opacity < 1) e.Opacity = Math.Max(0, opacity);
         c.Children.Add(e);
+    }
+}
+
+/// Words with live tokens in them, rebuilt when the filled-in words change (once a second at most, from Tick).
+public sealed class TickingText : ContentControl
+{
+    private readonly Func<string, FrameworkElement> build;
+    private readonly string template;
+    private readonly Func<string, string> fill;
+    private string shown = "";
+
+    public TickingText(Func<string, FrameworkElement> build, string template, Func<string, string> fill)
+    {
+        this.build = build;
+        this.template = template;
+        this.fill = fill;
+        Focusable = false;
+        Tick();
+    }
+
+    public void Tick()
+    {
+        var s = fill(template);
+        if (s == shown && Content is not null) return;
+        shown = s;
+        Content = build(s);
+    }
+
+    /// Every ticking text under an element.
+    public static void TickAll(DependencyObject root)
+    {
+        if (root is TickingText t) { t.Tick(); return; }
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()) TickAll(child);
     }
 }

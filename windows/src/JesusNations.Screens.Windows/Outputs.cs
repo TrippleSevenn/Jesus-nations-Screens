@@ -23,7 +23,7 @@ public sealed class OutputWindow : Window
         ShowInTaskbar = target == "window";
         Cursor = target == "window" ? Cursors.Arrow : Cursors.None;
         if (screen.Role == ScreenRole.Stage) Content = stage = new StageView(lib, live, renderer, screen.Id);
-        else Content = audience = new AudienceView(lib, live, renderer, playsVideo: true);
+        else Content = audience = new AudienceView(lib, live, renderer, playsVideo: true, screen.Id);
 
         if (target == "window")
         {

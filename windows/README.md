@@ -15,6 +15,8 @@ app, so a church can run the screens from either, or share one library between a
   screens show the media layer and the slide layer with the show's dissolves; stage screens show the stage layout
   made on the Mac (or its built-in one). **F12** (or *Screens on*) takes every output down at once.
 - **Timers and stage messages:** start, stop and reset the library's timers, and send a message to the stage screens.
+- **Controls tab:** change the look, run macros, put overlays up and down, and show a message to the room. Slides'
+  actions and timer cues run as on the Mac, and live words ({time}, {timer:Countdown}) count on screen.
 - **Drawing:** slides are laid out as on the Mac (a 1920 × 1080 canvas, scaled): themes, text boxes with their own
   styles, shrink to fit, shadows, outlines, glows, colour fades, a box behind each line, shapes, pictures, video backgrounds and colours.
 - **Claude:** the Claude desktop app can make songs, sermons, announcements and services, change them, and run the
@@ -25,10 +27,10 @@ app, so a church can run the screens from either, or share one library between a
 ## Not yet on Windows
 
 These are in the Mac app and still to come here: on stage screens, chords, video countdown, playback sync and
-other screens' output (the rest of a Mac stage layout shows); making and editing timers (the Mac's timers run here)
-and their cues; letter spacing and word builds, transitions other than dissolve, switching looks, overlays, audience
-messages, macros, audio playlists, MIDI, network control and the web remote, NDI and DeckLink outputs, cameras,
-playback sync, and importing from other apps. Slides that use them still show; the parts the Windows app doesn't
+other screens' output (the rest of a Mac stage layout shows); making and editing timers, macros, overlays, messages
+and looks (the Mac's run here); macro and slide steps for music, MIDI, network sends and canvases; letter spacing and
+word builds, transitions other than dissolve, audio playlists, MIDI, network control and the web remote, NDI and
+DeckLink outputs, cameras, playback sync, and importing from other apps. Slides that use them still show; the parts the Windows app doesn't
 draw are left out, and saving never removes them from the library.
 
 ## Claude

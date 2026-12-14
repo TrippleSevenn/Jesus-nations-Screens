@@ -22,6 +22,7 @@ public partial class MainWindow : Window, IToolHost
     {
         InitializeComponent();
         SetUpStageTools();
+        BuildControls();
         preview = new AudienceView(Lib, Live, App.Renderer, playsVideo: false);
         PreviewHost.Children.Add(preview);
         Live.Changed += OnLiveChanged;
@@ -63,6 +64,7 @@ public partial class MainWindow : Window, IToolHost
         NextText.Text = Live.Next?.Slide.PlainText ?? "";
         NotesText.Text = Live.Slide?.Notes ?? "";
         RefreshTimers();
+        RefreshControls();
         // Follow the service: when Next runs into another item, show that item's slides.
         if (Live.PlaylistId is { } pid && pid == CurrentPlaylist?.Id && Live.ItemIndex >= 0 && Live.ItemIndex != PlaylistItems.SelectedIndex)
             PlaylistItems.SelectedIndex = Live.ItemIndex;
@@ -443,6 +445,7 @@ public partial class MainWindow : Window, IToolHost
     public void LibraryChanged()
     {
         BuildTimerRows();
+        BuildControls();
         var p = shown is null ? null : Lib.Presentation(shown.Id);
         var fromItem = shownItem;
         RefreshPlaylists();
