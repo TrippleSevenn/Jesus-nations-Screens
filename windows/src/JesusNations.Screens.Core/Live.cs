@@ -261,6 +261,9 @@ public sealed class Live
     public IReadOnlyDictionary<Guid, Guid> StageLayoutOverrides => stageLayouts;
     private readonly Dictionary<Guid, Guid> stageLayouts = new();
 
+    /// MIDI and network sends from slides and macros.
+    public Outbound Outbound { get; } = new();
+
     /// How a macro's Wait step waits. Tests swap it for one that doesn't.
     public Func<double, Task> Delay { get; set; } = seconds => Task.Delay(TimeSpan.FromSeconds(Math.Max(0, seconds)));
 
@@ -355,6 +358,7 @@ public sealed class Live
             case "playAudioPlaylist": if (a.Id0 is { } apl) Audio.PlayPlaylist(apl); return true;
             case "nextTrack": Audio.Next(); return true;
             case "stopAudio": Audio.Stop(); return true;
+            case "sendMIDI" or "sendTCP" or "sendUDP" or "sendOSC" or "sendRossTalk" or "http": _ = Outbound.Send(a); return true;
             default: return false;
         }
     }

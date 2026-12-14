@@ -3,8 +3,7 @@ using System.Text.Json.Nodes;
 namespace JesusNations.Screens.Core;
 
 // Actions as the Mac app stores them on slides, macros and timer cues: a Swift enum, {"case": {values}}, with unnamed
-// values as "_0", "_1". The Windows app runs the ones it can (see Live.Perform); the rest (canvases, MIDI and network
-// sends, Show mode) are kept in the library and skipped here.
+// values as "_0", "_1". The Windows app runs the ones it can (see Live.Perform); the rest (canvases and Show mode) are kept in the library and skipped here.
 
 public sealed record LiveAction(string Case, JsonObject Values)
 {

@@ -51,13 +51,13 @@ public class ActionTests
         Assert.Equal("Go", live.StageMessage);                     // then the stage message
         Assert.Equal(worship.Id, live.MomentId);
 
-        // A MIDI send is skipped; the rest still runs. (The overlay's auto clear is held off.)
+        // A canvas step is skipped; the rest still runs. (The overlay's auto clear is held off.)
         // (The test waits for every run to finish, so the hold is let go at the end.)
         var hold = new TaskCompletionSource();
         live.Delay = _ => hold.Task;
         live.RunMacro(Macro.Find(lib.Show, "Logo bug")!);
         Assert.True(live.PropIsUp(ClockBug));
-        Assert.False(live.Perform(LiveAction.Make("sendMIDI")));
+        Assert.False(live.Perform(LiveAction.Make("spanCanvas")));
         hold.SetResult();
     }
 

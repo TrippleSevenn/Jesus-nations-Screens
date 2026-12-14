@@ -32,7 +32,13 @@ public sealed class ControlSettings
         set => Json["allowedHosts"] = new JsonArray(value.Select(s => (JsonNode?)s).ToArray());
     }
     public bool MidiEnabled { get => Json.Bool("midiEnabled", true); set => Json["midiEnabled"] = value; }
-    public IReadOnlyList<string> MidiSources => Strings("midiSources");
+    public IReadOnlyList<string> MidiSources
+    {
+        get => Strings("midiSources");
+        set => Json["midiSources"] = new JsonArray(value.Select(s => (JsonNode?)s).ToArray());
+    }
+    /// The MIDI note map, made when first changed.
+    public MidiMap MidiMap => new(Json["midiMap"] as JsonObject ?? (JsonObject)(Json["midiMap"] = new JsonObject()));
 
     private List<string> Strings(string key) => (Json[key] as JsonArray ?? new JsonArray())
         .Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : "").Where(s => s.Length > 0).ToList();
@@ -185,6 +191,41 @@ public sealed class NetAccess
 public sealed record OscMessage(string Address, IReadOnlyList<object> Args)
 {
     public static IReadOnlyList<OscMessage> Decode(byte[] data) => Decode(data, 0, data.Length, 0);
+
+    /// A message as the Mac sends one: each text argument goes as an int32 when it reads as a whole number, a float32
+    /// when it reads as a decimal, and text otherwise.
+    public static byte[] Encode(string address, IReadOnlyList<string> args)
+    {
+        var o = new List<byte>();
+        void Str(string s)
+        {
+            o.AddRange(System.Text.Encoding.UTF8.GetBytes(s));
+            o.Add(0);
+            while (o.Count % 4 != 0) o.Add(0);
+        }
+        void Be(uint v) { o.Add((byte)(v >> 24)); o.Add((byte)(v >> 16)); o.Add((byte)(v >> 8)); o.Add((byte)v); }
+        Str(address.StartsWith('/') ? address : "/" + address);
+        var typed = args.Select(Argument).ToList();
+        Str("," + string.Concat(typed.Select(a => a switch { int => "i", float => "f", _ => "s" })));
+        foreach (var a in typed)
+            switch (a)
+            {
+                case int i: Be(unchecked((uint)i)); break;
+                case float f: Be(BitConverter.SingleToUInt32Bits(f)); break;
+                default: Str((string)a); break;
+            }
+        return o.ToArray();
+    }
+
+    private static object Argument(string s)
+    {
+        var t = s.Trim();
+        var ic = System.Globalization.CultureInfo.InvariantCulture;
+        if (int.TryParse(t, System.Globalization.NumberStyles.AllowLeadingSign, ic, out var i)) return i;
+        if (t.Length > 0 && (char.IsDigit(t[0]) || t[0] is '-' or '+' or '.')
+            && double.TryParse(t, System.Globalization.NumberStyles.Float, ic, out var d) && double.IsFinite(d)) return (float)d;
+        return s;
+    }
 
     private static IReadOnlyList<OscMessage> Decode(byte[] d, int start, int end, int depth)
     {

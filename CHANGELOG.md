@@ -47,6 +47,10 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   TCP (with OK or ERR replies) and UDP, OSC, RossTalk GPI and CC, the library's mappings, and the web remote and its
   JSON API. Only the PC itself can use them unless other computers are let in (all, or a list), and the remote asks
   other computers for its password, refuses requests from other websites, and locks out repeated wrong guesses.
+- Windows takes MIDI in and sends what slides and macros send: notes, controllers and program changes from the PC's
+  MIDI inputs (all, or the ones ticked) run the library's mappings and the MIDI note map; MIDI, TCP, UDP, OSC,
+  RossTalk and HTTP steps go out as the Mac sends them, a MIDI step only to the port it names (or every port when it
+  names none). The Network window lists the inputs and outputs, shows the MIDI received and turns the note map on.
 
 - Releases: a Release workflow (a version tag, or Run workflow) builds the Mac app and Windows installers and zips
   for x64 and Arm64, signs and notarizes the Mac app and signs the Windows files when the signing secrets are set,

@@ -15,6 +15,36 @@ public sealed class ControlHub
     {
         lib = library;
         this.live = live;
+        MidiMap = new MidiMapRunner(library, live);
+    }
+
+    public MidiMapRunner MidiMap { get; }
+
+    /// The last MIDI messages received, newest last, for a monitor.
+    public IReadOnlyList<string> RecentMidi { get { lock (recentMidi) return recentMidi.ToList(); } }
+    private readonly List<string> recentMidi = new();
+
+    /// When set, the next MIDI message is handed here instead of acting on it (learning a mapping's trigger).
+    public Action<ControlTrigger>? Learn { get; set; }
+
+    /// A MIDI message from one of this PC's inputs: the note map first, then the mappings.
+    public void HandleMidi(MidiMessage m, string source)
+    {
+        lock (recentMidi)
+        {
+            recentMidi.Add($"{m.Text}  ({source})");
+            if (recentMidi.Count > 20) recentMidi.RemoveRange(0, recentMidi.Count - 20);
+        }
+        if (Learn is null && MidiMap.Handle(m, source)) { Note(m.Text, "MIDI map, " + source, true); return; }
+        if (m.Trigger is not { } trigger) { Noted?.Invoke(); return; }
+        if (Learn is { } learn)
+        {
+            if (trigger.Case == "midiCC" && trigger.Values.Num("value") == 0) return;   // a button's release
+            Learn = null;
+            learn(trigger);
+            return;
+        }
+        Note(trigger.Title, "MIDI " + source, Handle(trigger, "MIDI " + source));
     }
 
     public sealed record Command(DateTime At, string Source, string Text, bool Ok);

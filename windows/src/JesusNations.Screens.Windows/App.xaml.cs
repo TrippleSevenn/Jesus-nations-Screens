@@ -14,6 +14,8 @@ public partial class App : Application
     public static OutputManager Outputs { get; private set; } = null!;
     public static AssistantTools Tools { get; private set; } = null!;
     public static ControlServices Control { get; private set; } = null!;
+    public static WinMidi Midi { get; private set; } = null!;
+    private static string midiSettings = "";
 
     private BridgeServer? bridge;
 
@@ -66,6 +68,7 @@ public partial class App : Application
             if (Library.HasUnsavedChanges) Library.Save();
             // Network settings changed by Claude or another window: open and close ports to match.
             Control?.Apply();
+            ApplyMidi();
         };
         saveTimer.Start();
 
@@ -97,6 +100,27 @@ public partial class App : Application
         Control = new ControlServices(Library, Live, work => Dispatcher.Invoke(work));
         try { Control.Apply(); }
         catch (Exception ex) { Log("Network control could not start: " + ex); }
+
+        // MIDI in from this PC's ports; MIDI and network sends from slides and macros. Messages arrive on winmm's
+        // thread and are acted on here; failures to send show in the status bar.
+        void Report(string text) => Dispatcher.BeginInvoke(() => main.StatusText.Text = text);
+        Midi = new WinMidi((m, source) => Dispatcher.BeginInvoke(() => Control.Hub.HandleMidi(m, source)));
+        Live.Outbound.Midi = Midi;
+        Live.Outbound.Log = Report;
+        Control.Hub.MidiMap.Log = Report;
+        ApplyMidi();
+    }
+
+    /// Opens the MIDI inputs the settings ask for, when they change (or `force`: after plugging one in).
+    public static void ApplyMidi(bool force = false)
+    {
+        if (Midi is null) return;
+        var c = Library.Show.Control;
+        var now = $"{c.MidiEnabled}:{string.Join("|", c.MidiSources)}";
+        if (!force && now == midiSettings) return;
+        midiSettings = now;
+        try { Midi.Start(c.MidiEnabled, c.MidiSources); }
+        catch (Exception ex) { Log("MIDI could not start: " + ex); }
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -105,6 +129,7 @@ public partial class App : Application
         {
             bridge?.Dispose();
             Control?.StopAll();
+            Midi?.Dispose();
             Outputs?.CloseAll();
             if (Library is not null)
             {

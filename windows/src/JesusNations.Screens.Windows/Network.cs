@@ -12,6 +12,10 @@ public sealed class NetworkWindow : Window
     private readonly List<(NetServer Server, TextBlock Status)> statuses = new();
     private readonly TextBox remoteUrl = new() { IsReadOnly = true, BorderThickness = new Thickness(0), Background = null };
     private readonly ListBox recent = new() { Height = 120, Margin = new Thickness(0, 2, 0, 0) };
+    private readonly TextBlock midiStatus = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+    private readonly StackPanel midiInputs = new();
+    private readonly TextBlock midiOutputs = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly ListBox midiMonitor = new() { Height = 90, Margin = new Thickness(0, 2, 0, 0) };
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     private static ControlSettings C => App.Library.Show.Control;
@@ -21,7 +25,7 @@ public sealed class NetworkWindow : Window
         this.services = services;
         Title = "Network control";
         Width = 620;
-        Height = 700;
+        Height = 820;
         Background = Ui.Res("Bg");
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
@@ -93,6 +97,45 @@ public sealed class NetworkWindow : Window
         };
         panel.Children.Add(hosts);
 
+        panel.Children.Add(new Separator { Margin = new Thickness(0, 14, 0, 4) });
+        var midiOn = new CheckBox
+        {
+            Content = "Listen to MIDI", IsChecked = C.MidiEnabled, Margin = new Thickness(0, 4, 0, 2),
+            ToolTip = "Notes, controllers and program changes run your mappings and the note map",
+        };
+        midiOn.Click += (_, _) => { C.MidiEnabled = midiOn.IsChecked == true; MidiChanged(); };
+        panel.Children.Add(midiOn);
+        panel.Children.Add(midiStatus);
+        panel.Children.Add(Ui.Label("Inputs to listen to (none ticked: all of them)", 6));
+        panel.Children.Add(midiInputs);
+        var reconnect = new Button { Content = "Look for MIDI devices again", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
+        reconnect.Click += (_, _) => { BuildMidiInputs(); App.ApplyMidi(force: true); Refresh(); };
+        panel.Children.Add(reconnect);
+        panel.Children.Add(Ui.Label("Outputs slides and macros can send to", 8));
+        panel.Children.Add(midiOutputs);
+
+        var map = C.MidiMap;
+        var mapRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+        var mapOn = new CheckBox
+        {
+            Content = "MIDI note map on channel", IsChecked = map.Enabled, VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "Notes 100 to 127 clear layers, run timers, pick playlists, items and slides, media, music, overlays and macros " +
+                      "(the layout ProPresenter publishes in its MIDI settings); the velocity picks which one",
+        };
+        var mapChannel = new TextBox { Text = map.Channel.ToString(), Width = 40, Margin = new Thickness(6, 0, 0, 0) };
+        mapOn.Click += (_, _) => { C.MidiMap.Enabled = mapOn.IsChecked == true; App.Library.MarkShowChanged(); };
+        mapChannel.LostFocus += (_, _) =>
+        {
+            if (int.TryParse(mapChannel.Text.Trim(), out var ch) && ch is >= 1 and <= 16) { C.MidiMap.Channel = ch; App.Library.MarkShowChanged(); }
+            else mapChannel.Text = C.MidiMap.Channel.ToString();
+        };
+        mapRow.Children.Add(mapOn);
+        mapRow.Children.Add(mapChannel);
+        panel.Children.Add(mapRow);
+        panel.Children.Add(Ui.Label("MIDI received", 8));
+        panel.Children.Add(midiMonitor);
+        BuildMidiInputs();
+
         panel.Children.Add(Ui.Label("Recent commands", 12));
         panel.Children.Add(recent);
 
@@ -114,8 +157,40 @@ public sealed class NetworkWindow : Window
         Refresh();
     }
 
+    private void BuildMidiInputs()
+    {
+        midiInputs.Children.Clear();
+        var chosen = C.MidiSources;
+        var sources = WinMidi.Sources().Union(chosen, StringComparer.OrdinalIgnoreCase).ToList();
+        if (sources.Count == 0) midiInputs.Children.Add(new TextBlock { Text = "No MIDI inputs on this PC.", Foreground = Ui.Res("InkSubtle") });
+        foreach (var name in sources)
+        {
+            var box = new CheckBox { Content = name, IsChecked = chosen.Contains(name, StringComparer.OrdinalIgnoreCase), Margin = new Thickness(0, 2, 0, 2) };
+            box.Click += (_, _) =>
+            {
+                var list = C.MidiSources.Where(x => !x.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (box.IsChecked == true) list.Add(name);
+                C.MidiSources = list;
+                MidiChanged();
+            };
+            midiInputs.Children.Add(box);
+        }
+    }
+
+    private void MidiChanged()
+    {
+        App.Library.MarkShowChanged();
+        App.ApplyMidi();
+        Refresh();
+    }
+
     private void Refresh()
     {
+        midiStatus.Text = App.Midi?.Status ?? "Off";
+        var outs = App.Midi?.Destinations ?? Array.Empty<string>();
+        midiOutputs.Text = outs.Count > 0 ? string.Join(", ", outs) : "None on this PC.";
+        var heard = services.Hub.RecentMidi.Reverse().ToList();
+        if (!heard.SequenceEqual(midiMonitor.Items.Cast<string>())) midiMonitor.ItemsSource = heard;
         foreach (var (server, status) in statuses)
         {
             status.Text = server.Status;
