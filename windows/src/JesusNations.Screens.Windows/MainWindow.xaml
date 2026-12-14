@@ -105,6 +105,18 @@
           <Button Content="◀ Previous" Click="Previous_Click" ToolTip="Previous slide (Left, Page Up)" Padding="16,8" />
           <Button Content="Next ▶" Click="Next_Click" ToolTip="Next slide (Right, Space, Page Down)" Padding="16,8" />
         </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="12,6,12,0">
+          <TextBlock Text="TIMERS" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,0,0,4" />
+          <TextBlock x:Name="NoTimers" Text="No timers yet. Make them in the Mac app." Foreground="{StaticResource InkSubtle}" FontSize="12" />
+          <StackPanel x:Name="TimerRows" />
+          <TextBlock Text="STAGE MESSAGE" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,12,0,4" />
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Hide" Click="HideStageMessage_Click" ToolTip="Take the message off the stage screens" />
+            <Button DockPanel.Dock="Right" x:Name="SendStageButton" Content="Send" Click="SendStageMessage_Click" ToolTip="Show this message on the stage screens" />
+            <TextBox x:Name="StageMessageBox" KeyDown="StageMessageBox_KeyDown" VerticalContentAlignment="Center" ToolTip="Message to the stage (Enter sends it)" />
+          </DockPanel>
+          <WrapPanel x:Name="StageQuick" Margin="0,4,0,0" />
+        </StackPanel>
         <Border />
       </DockPanel>
     </Grid>

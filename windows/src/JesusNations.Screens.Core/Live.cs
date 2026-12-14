@@ -174,6 +174,69 @@ public sealed class Live
         return -1;
     }
 
+    // MARK: Timers and the stage message
+
+    /// The words sent to the stage screens; null when hidden.
+    public string? StageMessage { get; private set; }
+
+    public void SetStageMessage(string? text)
+    {
+        StageMessage = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        Changed?.Invoke();
+    }
+
+    private readonly Dictionary<Guid, TimerRun> timers = new();
+
+    public TimerRun? TimerRunFor(Guid id) => timers.TryGetValue(id, out var r) ? r : null;
+
+    public double TimerValue(TimerDef def, DateTime now) =>
+        Timers.Value(def, TimerRunFor(def.Id), now, Timers.ServiceTimes(lib.Show));
+
+    public double TimerValue(Guid? id, DateTime now) =>
+        id is { } i && Timers.All(lib.Show).FirstOrDefault(t => t.Id == i) is { } def ? TimerValue(def, now) : 0;
+
+    private TimerRun Run(Guid id) => timers.TryGetValue(id, out var r) ? r : timers[id] = new TimerRun();
+
+    /// For a countdown to the next service, the service it counts to from now; null for any other timer.
+    private DateTime? ServiceTarget(Guid id, DateTime now) =>
+        Timers.All(lib.Show).FirstOrDefault(t => t.Id == id)?.Kind == TimerKind.ToNextService
+            ? ServiceTime.Next(now, Timers.ServiceTimes(lib.Show)) : null;
+
+    public void StartTimer(Guid id) => StartTimer(id, DateTime.Now);
+    public void StartTimer(Guid id, DateTime now)
+    {
+        var r = Run(id);
+        if (!r.Running) { r.Running = true; r.StartedAt = now; }
+        r.Target ??= ServiceTarget(id, now);
+        Changed?.Invoke();
+    }
+
+    public void StopTimer(Guid id) => StopTimer(id, DateTime.Now);
+    public void StopTimer(Guid id, DateTime now)
+    {
+        var r = Run(id);
+        if (r.Running && r.StartedAt is { } s) r.Banked += (now - s).TotalSeconds;
+        r.Running = false;
+        r.StartedAt = null;
+        Changed?.Invoke();
+    }
+
+    /// Back to the start, still running if it was.
+    public void ResetTimer(Guid id) => ResetTimer(id, DateTime.Now);
+    public void ResetTimer(Guid id, DateTime now)
+    {
+        var running = TimerRunFor(id)?.Running ?? false;
+        timers[id] = new TimerRun { Running = running, StartedAt = running ? now : null, Target = running ? ServiceTarget(id, now) : null };
+        Changed?.Invoke();
+    }
+
+    /// Adds seconds to what an elapsed timer reads, or to the time a countdown has left (negative takes time off).
+    public void AdjustTimer(TimerDef def, double seconds)
+    {
+        Run(def.Id).Banked += def.Kind == TimerKind.Elapsed ? seconds : -seconds;
+        Changed?.Invoke();
+    }
+
     // MARK: Clearing
 
     public void ClearSlide() { Slide = null; Revision++; Changed?.Invoke(); }

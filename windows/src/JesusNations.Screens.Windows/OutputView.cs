@@ -176,13 +176,26 @@ public sealed class StageView : Grid
         var now = DateTime.Now;
         foreach (var (item, box) in items)
         {
-            if (clocksOnly && item.Kind != StageItemKind.Clock) continue;
+            if (clocksOnly && item.Kind is not (StageItemKind.Clock or StageItemKind.Timer)) continue;
             switch (item.Kind)
             {
                 case StageItemKind.CurrentSlide:
                 case StageItemKind.NextSlide:
                     if (!slidesChanged && box.Child is not null) continue;
                     box.Child = SlidePicture(item);
+                    break;
+                case StageItemKind.Timer:
+                    var def = Timers.All(lib.Show).FirstOrDefault(t => t.Id == item.TimerId);
+                    var value = live.TimerValue(def?.Id, now);
+                    var readout = Timers.Format(value);
+                    var key = $"{def?.Name}|{readout}|{value < 0}";
+                    if (box.Child is FrameworkElement { Tag: string was } && was == key) continue;
+                    box.Child = TimerReadout(item, def, readout, value < 0, key);
+                    break;
+                case StageItemKind.StageMessage:
+                    var message = item.Text(live, now) ?? "";
+                    if (box.Child is FrameworkElement { Tag: string sent } && sent == message) continue;
+                    box.Child = message.Length == 0 ? null : MessageBox(item, message);
                     break;
                 default:
                     var text = item.Text(live, now);
@@ -192,6 +205,62 @@ public sealed class StageView : Grid
                     break;
             }
         }
+    }
+
+    /// A timer: its name small above it (unless the item hides it), the time below, in the overrun colour past zero.
+    private static FrameworkElement TimerReadout(StageItem item, TimerDef? def, string readout, bool over, string key)
+    {
+        var pad = Math.Max(0, item.Padding);
+        var align = item.ShownHAlign switch { HAlign.Center => HorizontalAlignment.Center, HAlign.Trailing => HorizontalAlignment.Right, _ => HorizontalAlignment.Left };
+        var stack = new StackPanel();
+        if (def is not null && item.ShowLabel)
+            stack.Children.Add(new TextBlock
+            {
+                Text = def.Name.ToUpper(System.Globalization.CultureInfo.CurrentCulture),
+                FontFamily = new FontFamily($"{item.FontFamily}, Segoe UI"),
+                FontWeight = FontWeight.FromOpenTypeWeight(Math.Clamp(item.ShownWeight, 1, 999)),
+                FontSize = Math.Max(1, item.Size * 0.3),
+                Foreground = SlideRenderer.Brush(item.LabelColor),
+                HorizontalAlignment = align,
+                Margin = new Thickness(0, 0, 0, 2),
+            });
+        var time = new TextBlock
+        {
+            Text = readout,
+            FontFamily = new FontFamily($"{item.FontFamily}, Segoe UI"),
+            FontWeight = FontWeight.FromOpenTypeWeight(Math.Clamp(item.ShownWeight, 1, 999)),
+            FontSize = Math.Max(1, item.Size),
+            Foreground = SlideRenderer.Brush(over ? item.OverrunColor : item.Color),
+            HorizontalAlignment = align,
+        };
+        System.Windows.Documents.Typography.SetNumeralAlignment(time, FontNumeralAlignment.Tabular);
+        stack.Children.Add(time);
+        return new Viewbox
+        {
+            Tag = key,
+            Child = stack,
+            Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.DownOnly,
+            Margin = new Thickness(pad),
+            HorizontalAlignment = align,
+            VerticalAlignment = item.ShownVAlign switch { VAlign.Middle => VerticalAlignment.Center, VAlign.Bottom => VerticalAlignment.Bottom, _ => VerticalAlignment.Top },
+        };
+    }
+
+    /// The stage message, in the classic outline of its own colour unless the item has its own border or fill.
+    private static FrameworkElement MessageBox(StageItem item, string text)
+    {
+        var words = Words(item, text);
+        if (item.BorderColor is not null || item.Fill is not null) return words;
+        words.Tag = null;
+        return new Border
+        {
+            Tag = text,
+            Child = words,
+            BorderBrush = SlideRenderer.Brush(item.Color),
+            BorderThickness = new Thickness(Math.Max(0, item.BorderWidth ?? 4)),
+            CornerRadius = new CornerRadius(Math.Max(0, item.CornerRadius ?? 16)),
+        };
     }
 
     /// The words in the item's font, size and colour, aligned in its box and shrunk to fit when they would overflow.
@@ -211,7 +280,7 @@ public sealed class StageView : Grid
             Foreground = SlideRenderer.Brush(item.Color),
             TextAlignment = item.ShownHAlign switch { HAlign.Center => TextAlignment.Center, HAlign.Trailing => TextAlignment.Right, _ => TextAlignment.Left },
         };
-        if (item.Kind == StageItemKind.Clock) System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
+        if (item.Kind is StageItemKind.Clock) System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
         return new Viewbox
         {
             Tag = text,

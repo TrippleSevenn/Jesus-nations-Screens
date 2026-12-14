@@ -101,6 +101,7 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
             o["themes"] = new JsonArray(lib.Show.Themes.Select(t => (JsonNode?)t.Name).ToArray());
             o["screens"] = new JsonArray(lib.Show.Screens.Select(s => (JsonNode?)s.Name).ToArray());
             o["media_bin_count"] = lib.Show.MediaBin.Count;
+            o["timers"] = new JsonArray(Timers.All(lib.Show).Select(t => (JsonNode?)t.Name).ToArray());
             o["live"] = LiveState();
             o["computer"] = "Windows PC";
         }
@@ -221,6 +222,16 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
         if (live.ShownMedia is { } m) o["media"] = m.Name;
         if (live.Logo) o["logo"] = true;
         if (live.Next is { } next) o["next_text"] = next.Slide.PlainText;
+        if (live.StageMessage is { } sm) o["stage_message"] = sm;
+        // Timers that are running or have run, in seconds as their readout shows them (left, or elapsed).
+        var now = DateTime.Now;
+        var timers = Timers.All(lib.Show)
+            .Where(t => live.TimerRunFor(t.Id) is { } r && (r.Running || r.Banked != 0))
+            .Select(t => (JsonNode?)new JsonObject
+            {
+                ["name"] = t.Name, ["running"] = live.TimerRunFor(t.Id)!.Running, ["seconds"] = (int)Math.Round(live.TimerValue(t, now)),
+            }).ToArray();
+        if (timers.Length > 0) o["timers"] = new JsonArray(timers);
         return o;
     }
 
@@ -654,6 +665,38 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
             case "clear slide" or "clear text" or "clear words": live.ClearSlide(); return Done();
             case "clear media" or "clear background": live.ClearMedia(); return Done();
             case "logo" or "clear to logo": live.ClearToLogo(); return Done();
+            case "stage" or "hide stage" or "hide stage message" or "clear stage" or "clear stage message": live.SetStageMessage(null); return Done();
+        }
+        if (words.Length >= 2 && words[0] == "stage" && words[1] != "layout")
+        {
+            live.SetStageMessage(Rest(1));
+            return Done();
+        }
+        if (words.Length >= 2 && words[0] == "timer")
+        {
+            // timer add|subtract <minutes> [name]: more or less time left on a countdown, more or less counted on an elapsed timer.
+            if (words.Length >= 3 && words[1] is "add" or "subtract" or "remove" && double.TryParse(words[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var minutes))
+            {
+                var name = Rest(3);
+                var t = Timers.Find(lib.Show, name) ?? throw new ToolException(name.Length == 0 ? "Say which timer." : $"No timer called {name}.");
+                if (t.Kind == TimerKind.CountdownToTime) throw new ToolException($"{t.Name} counts to a time of day; change its target in the Mac app.");
+                live.AdjustTimer(t, minutes * 60 * (words[1] == "add" ? 1 : -1));
+                return Done();
+            }
+            var timer = Timers.Find(lib.Show, Rest(2));
+            if (timer is null)
+            {
+                var names = Timers.All(lib.Show).Select(x => x.Name).ToList();
+                throw new ToolException(names.Count == 0 ? "This library has no timers. They are made in the Mac app."
+                    : Rest(2).Length == 0 ? $"Say which timer: {string.Join(", ", names)}." : $"No timer called {Rest(2)}. There are {string.Join(", ", names)}.");
+            }
+            switch (words[1])
+            {
+                case "start": live.StartTimer(timer.Id); return Done();
+                case "stop" or "pause": live.StopTimer(timer.Id); return Done();
+                case "reset": live.ResetTimer(timer.Id); return Done();
+                case "restart": live.ResetTimer(timer.Id); live.StartTimer(timer.Id); return Done();
+            }
         }
         if (words.Length == 2 && words[0] is "outputs" or "screens")
         {
@@ -717,7 +760,8 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
         }
         return new($"The Windows app does not understand \"{cmd}\". It knows: next, previous, next item, previous item, clear all, " +
                    "clear slide, clear media, logo, outputs on|off|toggle, slide <n>, item <n> [slide <m>], " +
-                   "playlist <name> item <n> [slide <m>], presentation <name> [<n>], group <name>, go to <group>, media <name>.", true);
+                   "playlist <name> item <n> [slide <m>], presentation <name> [<n>], group <name>, go to <group>, media <name>, " +
+                   "stage <message>, hide stage, timer start|stop|reset|restart [<name>], timer add|subtract <minutes> [<name>].", true);
 
         ToolResult Done() => new(Text(LiveState()));
     }
@@ -900,7 +944,7 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
          "inputSchema":{"type":"object","properties":{
            "presentation":{"type":"string"},"media":{"type":"string"},
            "slides":{"type":"array","items":{"type":"integer"},"description":"1 based, play order; omit for every slide"}},"required":["presentation","media"]}},
-        {"name":"live","description":"Control the screens right now. One command per call: next, previous, next item, previous item, clear all, clear slide, clear media, logo, outputs on|off|toggle, slide <n>, item <n> [slide <m>], playlist <name> item <n> [slide <m>], presentation <name> [<n>], group <name>, go to <group>, media <media bin item>. Returns what is on the screens after it.",
+        {"name":"live","description":"Control the screens right now. One command per call: next, previous, next item, previous item, clear all, clear slide, clear media, logo, outputs on|off|toggle, slide <n>, item <n> [slide <m>], playlist <name> item <n> [slide <m>], presentation <name> [<n>], group <name>, go to <group>, media <media bin item>, stage <message> (words for the stage screens only), hide stage, timer start|stop|reset|restart [<name>], timer add|subtract <minutes> [<name>]. Returns what is on the screens after it.",
          "inputSchema":{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}},
         {"name":"open","description":"Show a presentation or playlist on the operator's screen (does not change what is live).",
          "inputSchema":{"type":"object","properties":{"presentation":{"type":"string"},"playlist":{"type":"string"}},"required":[]}}

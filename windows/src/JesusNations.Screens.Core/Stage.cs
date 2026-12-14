@@ -39,6 +39,11 @@ public sealed class StageItem
     public string? Prefix => Json.Str("prefix");
     public bool ShowKey => Json.Bool("showKey", true);
     public string ClockFormat => Json.Str("clockFormat") ?? "h:mm:ss";
+    /// The timer's name above it; grey when not set.
+    public Rgba LabelColor => Rgba.From(Json["labelColor"]) ?? new Rgba(0.557, 0.557, 0.576);
+    public bool ShowLabel => Json.Bool("showLabel", true);
+    /// A timer past zero; red when not set.
+    public Rgba OverrunColor => Rgba.From(Json["overrunColor"]) ?? new Rgba(1, 0.23, 0.19);
 
     /// Clocks, timers and messages sit centred; everything else reads from the top left, unless the item says.
     public bool CentredKind => Kind is StageItemKind.Clock or StageItemKind.Timer or StageItemKind.StageMessage
@@ -63,9 +68,12 @@ public sealed class StageItem
             StageItemKind.GroupName => (Prefix ?? "") + (cur?.Group.Name ?? "") + GroupKey(live, cur),
             StageItemKind.NextGroup => next is not null && next.Group.Id != cur?.Group.Id ? (Prefix ?? "Next: ") + next.Group.Name : "",
             StageItemKind.PlaylistItem => (Prefix ?? "") + (live.Slide is not null ? live.Presentation?.Name ?? "" : ""),
+            StageItemKind.StageMessage => live.StageMessage ?? "",
+            // A timer's readout is never cased; its name is drawn above it in capitals.
+            StageItemKind.Timer => Timers.Format(live.TimerValue(TimerId, now)),
             _ => null,
         };
-        return s is not null && Uppercase ? s.ToUpper(CultureInfo.CurrentCulture) : s;
+        return s is not null && Uppercase && Kind != StageItemKind.Timer ? s.ToUpper(CultureInfo.CurrentCulture) : s;
     }
 
     /// The song's key rides with the section when the slide has a chord chart.

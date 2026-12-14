@@ -17,6 +17,9 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
 - Windows stage screens show the stage layout designed on the Mac, chosen as the Mac chooses it (the look's pick,
   then the screen's, then the first): current and next slide pictures and words, notes, clock (in the layout's
   format), group, next group and item name, in each item's box, font, colour, fill and border.
+- Windows runs the Mac's timers (countdowns, countdowns to a time of day, elapsed timers and countdowns to the next
+  service) and sends stage messages: start, stop and reset in the operator window, quick stage messages as on the
+  Mac, both drawn on stage screens, and the connector's `timer` and `stage` live commands. Timer cues don't run yet.
 
 ### Changed
 - Forked from Churchfront Screens 0.2.0 as Jesus Nations Screens: new name, bundle identifier

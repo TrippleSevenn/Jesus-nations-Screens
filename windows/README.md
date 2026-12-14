@@ -12,8 +12,9 @@ app, so a church can run the screens from either, or share one library between a
   Next runs from the last slide into the next item, and announcement loops go round. A playlist item's arrangement
   is used.
 - **Screens:** each of the library's screens goes to a display on this PC, or a window to try things. Audience
-  screens show the media layer and the slide layer with the show's dissolves; stage screens show the words now, the
-  words next, the slide's notes and the time. **F12** (or *Screens on*) takes every output down at once.
+  screens show the media layer and the slide layer with the show's dissolves; stage screens show the stage layout
+  made on the Mac (or its built-in one). **F12** (or *Screens on*) takes every output down at once.
+- **Timers and stage messages:** start, stop and reset the library's timers, and send a message to the stage screens.
 - **Drawing:** slides are laid out as on the Mac (a 1920 × 1080 canvas, scaled): themes, text boxes with their own
   styles, shrink to fit, shadows, outlines, glows, colour fades, a box behind each line, shapes, pictures, video backgrounds and colours.
 - **Claude:** the Claude desktop app can make songs, sermons, announcements and services, change them, and run the
@@ -23,12 +24,12 @@ app, so a church can run the screens from either, or share one library between a
 
 ## Not yet on Windows
 
-These are in the Mac app and still to come here: on stage screens, chords, timers, stage messages, video
-countdown, playback sync and other screens' output (the rest of a Mac stage layout shows); letter spacing and word
-builds, transitions other than dissolve, switching looks, overlays, messages, timers, macros, audio playlists, MIDI,
-network control and the web remote, NDI and DeckLink outputs, cameras, playback sync, and importing from other apps.
-Slides that use them still show; the parts the Windows app doesn't draw are left out, and saving never removes them
-from the library.
+These are in the Mac app and still to come here: on stage screens, chords, video countdown, playback sync and
+other screens' output (the rest of a Mac stage layout shows); making and editing timers (the Mac's timers run here)
+and their cues; letter spacing and word builds, transitions other than dissolve, switching looks, overlays, audience
+messages, macros, audio playlists, MIDI, network control and the web remote, NDI and DeckLink outputs, cameras,
+playback sync, and importing from other apps. Slides that use them still show; the parts the Windows app doesn't
+draw are left out, and saving never removes them from the library.
 
 ## Claude
 
