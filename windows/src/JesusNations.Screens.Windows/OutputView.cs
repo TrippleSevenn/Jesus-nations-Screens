@@ -97,72 +97,158 @@ public sealed class AudienceView : Grid
     }
 }
 
-/// A stage screen for the band and the pastor: the words now, the words next, the slide's notes and the time.
+/// A stage screen for the band and the pastor, drawn from the stage layout designed on the Mac: each item in its box
+/// on a 1920 x 1080 canvas, scaled to fit the screen. A library with no layouts gets the Mac's built-in one.
 public sealed class StageView : Grid
 {
+    private readonly Library lib;
     private readonly Live live;
-    private readonly TextBlock now = Text(64, Brushes.White, FontWeights.SemiBold);
-    private readonly TextBlock next = Text(40, new SolidColorBrush(Color.FromRgb(0x9A, 0xA8, 0xB8)), FontWeights.Normal);
-    private readonly TextBlock group = Text(28, new SolidColorBrush(Color.FromRgb(0xF2, 0xB8, 0x4B)), FontWeights.Bold);
-    private readonly TextBlock notes = Text(30, new SolidColorBrush(Color.FromRgb(0xCA, 0xE7, 0xF9)), FontWeights.Normal);
-    private readonly TextBlock clock = Text(56, Brushes.White, FontWeights.Bold);
+    private readonly SlideRenderer renderer;
+    private readonly Guid screenId;
+    private readonly System.Windows.Controls.Canvas canvas = new() { Width = Core.Canvas.Width, Height = Core.Canvas.Height, ClipToBounds = true };
+    private readonly List<(StageItem Item, Border Box)> items = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private string layoutKey = "";
+    private int shownRevision = -1;
 
-    public StageView(Live live)
+    public StageView(Library library, Live live, SlideRenderer renderer, Guid screenId)
     {
+        lib = library;
         this.live = live;
+        this.renderer = renderer;
+        this.screenId = screenId;
         Background = Brushes.Black;
-        var canvas = new Grid { Width = Core.Canvas.Width, Height = Core.Canvas.Height, Margin = new Thickness(0) };
-        canvas.RowDefinitions.Add(new RowDefinition { Height = new GridLength(60) });
-        canvas.RowDefinitions.Add(new RowDefinition { Height = new GridLength(5, GridUnitType.Star) });
-        canvas.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star) });
-        canvas.RowDefinitions.Add(new RowDefinition { Height = new GridLength(110) });
-
-        group.Margin = new Thickness(60, 20, 60, 0);
-        now.Margin = new Thickness(60, 10, 60, 10);
-        next.Margin = new Thickness(60, 10, 60, 10);
-        notes.Margin = new Thickness(60, 0, 60, 20);
-        notes.VerticalAlignment = VerticalAlignment.Center;
-        clock.Margin = new Thickness(60, 0, 60, 20);
-        clock.HorizontalAlignment = HorizontalAlignment.Right;
-        clock.VerticalAlignment = VerticalAlignment.Center;
-
-        Add(canvas, group, 0);
-        Add(canvas, new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = now, VerticalAlignment = VerticalAlignment.Top }, 1);
-        var nextBox = new Border
-        {
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x37, 0x3D, 0x47)), BorderThickness = new Thickness(0, 2, 0, 0),
-            Margin = new Thickness(60, 0, 60, 0),
-            Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = next, VerticalAlignment = VerticalAlignment.Top },
-        };
-        next.Margin = new Thickness(0, 16, 0, 0);
-        Add(canvas, nextBox, 2);
-        Add(canvas, notes, 3);
-        Add(canvas, clock, 3);
-        now.Width = next.Width = Core.Canvas.Width - 120;
         Children.Add(new Viewbox { Stretch = Stretch.Uniform, Child = canvas });
-
-        timer.Tick += (_, _) => clock.Text = DateTime.Now.ToString("h:mm:ss tt");
+        timer.Tick += (_, _) => Refresh(clocksOnly: true);
         timer.Start();
-        clock.Text = DateTime.Now.ToString("h:mm:ss tt");
         Unloaded += (_, _) => timer.Stop();
+        Loaded += (_, _) => timer.Start();
         Update();
     }
 
+    /// Redraws after a change on the screens or to the library (a layout edited on the Mac and reloaded).
     public void Update()
     {
-        var order = live.Order;
-        group.Text = live.Slide is not null && live.Index >= 0 && live.Index < order.Count ? order[live.Index].Group.Name.ToUpperInvariant() : "";
-        now.Text = live.Slide?.PlainText ?? "";
-        next.Text = live.Next is { } n ? n.Slide.PlainText : "";
-        notes.Text = live.Slide?.Notes ?? "";
+        var screen = lib.Show.Screens.FirstOrDefault(s => s.Id == screenId);
+        var layout = screen is null ? StageLayouts.BuiltIn : StageLayouts.For(lib.Show, screen);
+        var key = layout.Json.ToJsonString();
+        if (key != layoutKey)
+        {
+            layoutKey = key;
+            Build(layout);
+        }
+        Refresh(clocksOnly: false);
     }
 
-    private static TextBlock Text(double size, Brush color, FontWeight weight) => new()
+    private void Build(StageLayout layout)
     {
-        FontSize = size, Foreground = color, FontWeight = weight, TextWrapping = TextWrapping.Wrap,
-        FontFamily = new FontFamily("Segoe UI"),
-    };
+        canvas.Children.Clear();
+        items.Clear();
+        canvas.Background = SlideRenderer.Brush(layout.Background);
+        foreach (var item in layout.Items)
+        {
+            var b = item.Box;
+            var slideKind = item.Kind is StageItemKind.CurrentSlide or StageItemKind.NextSlide;
+            var box = new Border
+            {
+                Width = Math.Max(1, b.W), Height = Math.Max(1, b.H),
+                CornerRadius = new CornerRadius(Math.Max(0, item.CornerRadius ?? 0)),
+                Background = item.Fill is { } f ? SlideRenderer.Brush(f) : null,
+                ClipToBounds = true,
+            };
+            if (!slideKind && item.BorderColor is { } bc)
+            {
+                box.BorderBrush = SlideRenderer.Brush(bc);
+                box.BorderThickness = new Thickness(Math.Max(0, item.BorderWidth ?? 2));
+            }
+            System.Windows.Controls.Canvas.SetLeft(box, b.X);
+            System.Windows.Controls.Canvas.SetTop(box, b.Y);
+            canvas.Children.Add(box);
+            items.Add((item, box));
+        }
+        shownRevision = -1;
+    }
 
-    private static void Add(Grid g, UIElement e, int row) { Grid.SetRow(e, row); g.Children.Add(e); }
+    private void Refresh(bool clocksOnly)
+    {
+        var slidesChanged = live.Revision != shownRevision;
+        if (!clocksOnly) shownRevision = live.Revision;
+        var now = DateTime.Now;
+        foreach (var (item, box) in items)
+        {
+            if (clocksOnly && item.Kind != StageItemKind.Clock) continue;
+            switch (item.Kind)
+            {
+                case StageItemKind.CurrentSlide:
+                case StageItemKind.NextSlide:
+                    if (!slidesChanged && box.Child is not null) continue;
+                    box.Child = SlidePicture(item);
+                    break;
+                default:
+                    var text = item.Text(live, now);
+                    if (text is null) { box.Child = null; continue; }
+                    if (box.Child is FrameworkElement { Tag: string shown } && shown == text) continue;
+                    box.Child = Words(item, text);
+                    break;
+            }
+        }
+    }
+
+    /// The words in the item's font, size and colour, aligned in its box and shrunk to fit when they would overflow.
+    private static FrameworkElement Words(StageItem item, string text)
+    {
+        var b = item.Box;
+        var pad = Math.Max(0, item.Padding);
+        var inner = Math.Max(1, b.W - 2 * pad);
+        var t = new TextBlock
+        {
+            Text = text,
+            Width = inner,
+            TextWrapping = TextWrapping.Wrap,
+            FontFamily = new FontFamily($"{item.FontFamily}, Segoe UI"),
+            FontWeight = FontWeight.FromOpenTypeWeight(Math.Clamp(item.ShownWeight, 1, 999)),
+            FontSize = Math.Max(1, item.Size),
+            Foreground = SlideRenderer.Brush(item.Color),
+            TextAlignment = item.ShownHAlign switch { HAlign.Center => TextAlignment.Center, HAlign.Trailing => TextAlignment.Right, _ => TextAlignment.Left },
+        };
+        if (item.Kind == StageItemKind.Clock) System.Windows.Documents.Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
+        return new Viewbox
+        {
+            Tag = text,
+            Child = t,
+            Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.DownOnly,
+            Margin = new Thickness(pad),
+            HorizontalAlignment = item.ShownHAlign switch { HAlign.Center => HorizontalAlignment.Center, HAlign.Trailing => HorizontalAlignment.Right, _ => HorizontalAlignment.Left },
+            VerticalAlignment = item.ShownVAlign switch { VAlign.Middle => VerticalAlignment.Center, VAlign.Bottom => VerticalAlignment.Bottom, _ => VerticalAlignment.Top },
+        };
+    }
+
+    /// The current or next slide as the audience sees it, its own picture behind its words, in a thin frame.
+    private FrameworkElement SlidePicture(StageItem item)
+    {
+        var slide = item.Kind == StageItemKind.CurrentSlide ? live.Slide : live.Next?.Slide;
+        var frame = new Border
+        {
+            Background = Brushes.Black,
+            BorderBrush = item.BorderColor is { } bc ? SlideRenderer.Brush(bc) : new SolidColorBrush(Color.FromArgb(128, 128, 128, 128)),
+            BorderThickness = new Thickness(Math.Max(0, item.BorderWidth ?? 1)),
+            CornerRadius = new CornerRadius(Math.Max(0, item.CornerRadius ?? 4)),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            ClipToBounds = true,
+        };
+        // 16:9, as large as fits the box.
+        var b = item.Box;
+        var w = Math.Min(b.W, b.H * 16 / 9);
+        frame.Width = Math.Max(1, w);
+        frame.Height = Math.Max(1, w * 9 / 16);
+        if (slide is not null)
+            frame.Child = new Viewbox
+            {
+                Stretch = Stretch.Uniform,
+                Child = renderer.SlideCanvas(slide, live.Theme ?? lib.DefaultTheme, drawThemeBackground: true, live: false, showsSlideMedia: true),
+            };
+        return frame;
+    }
 }

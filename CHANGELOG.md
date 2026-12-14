@@ -14,6 +14,9 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   Windows app can do the same (services, songs, slide media, live control), through a loopback bridge with a
   per-launch secret. *Set up Claude…* adds it to the Claude desktop app's settings. CI runs it against the app.
 - Windows draws the Mac's text effects: outlines, custom shadows, glows, colour fades and a box behind each line.
+- Windows stage screens show the stage layout designed on the Mac, chosen as the Mac chooses it (the look's pick,
+  then the screen's, then the first): current and next slide pictures and words, notes, clock (in the layout's
+  format), group, next group and item name, in each item's box, font, colour, fill and border.
 
 ### Changed
 - Forked from Churchfront Screens 0.2.0 as Jesus Nations Screens: new name, bundle identifier

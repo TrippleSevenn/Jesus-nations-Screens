@@ -465,6 +465,8 @@ public sealed class ScreenConfig
     public bool Enabled => Json.Bool("enabled", true);
     public int Width => (int)Json.Num("width", 1920);
     public int Height => (int)Json.Num("height", 1080);
+    /// A stage screen's layout (show.json "stageLayouts"); null uses the first.
+    public Guid? StageLayoutId => Json.Id("stageLayoutID");
 
     /// The Mac's output for it, in words: "Display DELL U2720Q", "NDI Stage", "None".
     public string MacOutput

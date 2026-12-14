@@ -1,0 +1,207 @@
+{
+  "lookID" : "0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9",
+  "looks" : [
+    {
+      "id" : "0F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9",
+      "name" : "Service",
+      "screens" : [
+        "33333333-3333-4333-8333-333333333333",
+        {
+          "layers" : [
+            "media",
+            "slide"
+          ],
+          "songsWordsOnly" : false,
+          "stageLayoutID" : "DDDDDDDD-0000-4000-8000-000000000002"
+        }
+      ]
+    },
+    {
+      "id" : "1F1E2D3C-4B5A-4978-8695-A4B3C2D1E0F9",
+      "name" : "Rehearsal",
+      "screens" : [
+
+      ]
+    }
+  ],
+  "screens" : [
+    {
+      "enabled" : true,
+      "height" : 1080,
+      "id" : "33333333-3333-4333-8333-333333333333",
+      "name" : "Band",
+      "output" : {
+        "none" : {
+
+        }
+      },
+      "role" : "stage",
+      "stageLayoutID" : "DDDDDDDD-0000-4000-8000-000000000001",
+      "width" : 1920
+    },
+    {
+      "enabled" : true,
+      "height" : 1080,
+      "id" : "44444444-4444-4444-8444-444444444444",
+      "name" : "Pastor",
+      "output" : {
+        "none" : {
+
+        }
+      },
+      "role" : "stage",
+      "width" : 1920
+    }
+  ],
+  "stageLayouts" : [
+    {
+      "background" : {
+        "a" : 1,
+        "b" : 0,
+        "g" : 0,
+        "r" : 0
+      },
+      "id" : "DDDDDDDD-0000-4000-8000-000000000001",
+      "items" : [
+        {
+          "box" : {
+            "h" : 640,
+            "w" : 1180,
+            "x" : 40,
+            "y" : 40
+          },
+          "color" : {
+            "a" : 1,
+            "b" : 1,
+            "g" : 1,
+            "r" : 1
+          },
+          "id" : "EEEEEEEE-0000-4000-8000-000000000001",
+          "kind" : "currentText",
+          "numbers" : false,
+          "showChords" : true,
+          "size" : 72
+        }
+      ],
+      "name" : "Words"
+    },
+    {
+      "background" : {
+        "a" : 1,
+        "b" : 0.2,
+        "g" : 0.1,
+        "r" : 0.1
+      },
+      "id" : "DDDDDDDD-0000-4000-8000-000000000002",
+      "items" : [
+        {
+          "box" : {
+            "h" : 100,
+            "w" : 620,
+            "x" : 1260,
+            "y" : 40
+          },
+          "color" : {
+            "a" : 1,
+            "b" : 0.97647058823529409,
+            "g" : 0.90588235294117647,
+            "r" : 0.792156862745098
+          },
+          "id" : "EEEEEEEE-0000-4000-8000-000000000002",
+          "kind" : "groupName",
+          "numbers" : false,
+          "prefix" : "Now: ",
+          "showChords" : true,
+          "size" : 54,
+          "uppercase" : true
+        },
+        {
+          "box" : {
+            "h" : 80,
+            "w" : 620,
+            "x" : 1260,
+            "y" : 150
+          },
+          "color" : {
+            "a" : 1,
+            "b" : 1,
+            "g" : 1,
+            "r" : 1
+          },
+          "id" : "EEEEEEEE-0000-4000-8000-000000000003",
+          "kind" : "nextGroup",
+          "numbers" : false,
+          "showChords" : true,
+          "size" : 38
+        },
+        {
+          "box" : {
+            "h" : 140,
+            "w" : 620,
+            "x" : 1260,
+            "y" : 260
+          },
+          "clockFormat" : "HH:mm",
+          "color" : {
+            "a" : 1,
+            "b" : 1,
+            "g" : 1,
+            "r" : 1
+          },
+          "fill" : {
+            "a" : 0.5,
+            "b" : 0,
+            "g" : 0,
+            "r" : 0
+          },
+          "hAlign" : "trailing",
+          "id" : "EEEEEEEE-0000-4000-8000-000000000004",
+          "kind" : "clock",
+          "numbers" : false,
+          "padding" : 12,
+          "showChords" : true,
+          "size" : 96
+        },
+        {
+          "box" : {
+            "h" : 300,
+            "w" : 900,
+            "x" : 40,
+            "y" : 700
+          },
+          "color" : {
+            "a" : 1,
+            "b" : 1,
+            "g" : 1,
+            "r" : 1
+          },
+          "id" : "EEEEEEEE-0000-4000-8000-000000000005",
+          "kind" : "notes",
+          "numbers" : false,
+          "showChords" : true,
+          "size" : 40
+        },
+        {
+          "box" : {
+            "h" : 140,
+            "w" : 620,
+            "x" : 1260,
+            "y" : 420
+          },
+          "color" : {
+            "a" : 1,
+            "b" : 1,
+            "g" : 1,
+            "r" : 1
+          },
+          "id" : "EEEEEEEE-0000-4000-8000-000000000006",
+          "kind" : "aKindFromANewerMac",
+          "numbers" : false,
+          "showChords" : true,
+          "size" : 60
+        }
+      ],
+      "name" : "Band"
+    }
+  ]
+}
