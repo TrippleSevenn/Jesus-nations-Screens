@@ -127,4 +127,26 @@ public class StageTests
         try { Assert.Equal(shown, StageItem.Clock(pattern, new DateTime(2026, 3, 1, 19, 5, 9))); }
         finally { CultureInfo.CurrentCulture = before; }
     }
+
+    [Fact]
+    public void TheVideoCountdownShowsTimeLeftInThePlayingVideo()
+    {
+        using var t = new TempLibrary();
+        var lib = Library.Open(t.Root);
+        var live = new Live(lib) { Delay = _ => Task.FromCanceled(new CancellationToken(true)), VideoRemainingSource = () => 75.4 };
+        var item = new StageItem((System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse("""
+            {
+              "box" : { "h" : 140, "w" : 600, "x" : 100, "y" : 100 },
+              "id" : "DDDDDDDD-0000-4000-8000-0000000000AA",
+              "kind" : "videoCountdown",
+              "size" : 70
+            }
+            """)!);
+        Assert.Equal(StageItemKind.VideoCountdown, item.Kind);
+        Assert.Null(item.Text(live, DateTime.Now));                       // no video up: nothing
+        live.PlayMedia(MediaRef.Make("/Media/countdown.mp4", MediaKind.Video));
+        Assert.Equal("1:15", item.Text(live, DateTime.Now));
+        live.PlayMedia(MediaRef.Make("/Media/sky.jpg", MediaKind.Image));
+        Assert.Null(item.Text(live, DateTime.Now));                       // a picture has no time left
+    }
 }

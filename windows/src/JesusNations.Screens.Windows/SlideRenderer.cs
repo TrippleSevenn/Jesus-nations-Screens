@@ -17,6 +17,17 @@ public sealed class SlideRenderer
     private readonly Library lib;
     public SlideRenderer(Library library) => lib = library;
 
+    /// The video playing on the media layer, for the stage's video countdown.
+    public MediaElement? MediaLayerVideo { get => layerVideo?.TryGetTarget(out var v) == true ? v : null; set => layerVideo = value is null ? null : new(value); }
+    private WeakReference<MediaElement>? layerVideo;
+
+    /// Seconds left in the media layer's video; null when none is playing or its length isn't known yet.
+    public double? VideoRemaining()
+    {
+        if (MediaLayerVideo is not { IsLoaded: true } v || !v.NaturalDuration.HasTimeSpan) return null;
+        return Math.Max(0, (v.NaturalDuration.TimeSpan - v.Position).TotalSeconds);
+    }
+
     /// Fills live words ({time}, {date}, {timer:Name}) in text; null leaves them as typed.
     public Func<string, string>? FillTokens { get; set; }
 

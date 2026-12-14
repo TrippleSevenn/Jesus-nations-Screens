@@ -42,6 +42,7 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   macros and slide actions (play a playlist, next track, stop the music; pause and resume take the music too). The
   Controls tab has the playlists, what's playing and its progress, Pause, Next track and Stop; Clear all fades the
   music out. The connector takes `music <playlist>|next|stop`, `stop music` and `next track`.
+- Windows stage screens show the video countdown: the time left in the video on the media layer.
 
 - Releases: a Release workflow (a version tag, or Run workflow) builds the Mac app and Windows installers and zips
   for x64 and Arm64, signs and notarizes the Mac app and signs the Windows files when the signing secrets are set,

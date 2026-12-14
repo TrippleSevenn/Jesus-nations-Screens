@@ -14,6 +14,10 @@ public sealed class Live
         Audio.Changed += () => Changed?.Invoke();
     }
 
+    /// Seconds left in the video on the media layer (the app reads its player); null when none plays.
+    public Func<double?>? VideoRemainingSource { get; set; }
+    public double? VideoRemaining => Media is { Kind: MediaKind.Video } ? VideoRemainingSource?.Invoke() : null;
+
     /// The music player: walk-in playlists, slides' audio and sound cues.
     public AudioDeck Audio { get; }
 

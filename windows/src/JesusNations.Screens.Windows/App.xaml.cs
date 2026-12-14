@@ -66,6 +66,7 @@ public partial class App : Application
         Live = new Live(Library);
         Live.Audio.Output = new AudioOutput();
         Renderer = new SlideRenderer(Library) { FillTokens = text => TextTokens.Fill(text, DateTime.Now, Library.Show, Live) };
+        Live.VideoRemainingSource = Renderer.VideoRemaining;
         // Timer cues run as a timer passes their time.
         liveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         liveTimer.Tick += (_, _) => Live.Tick(DateTime.Now);

@@ -77,8 +77,9 @@ public sealed class AudienceView : Grid
             mediaKey = key;
             paused = false;
             // Straight onto the screen, cropped to fill it whatever its shape.
-            FrameworkElement? next = media is null ? null
-                : new Border { Background = Brushes.Black, Child = renderer.Media(media, live: playsVideo, muted: !playsVideo) };
+            var picture = media is null ? null : renderer.Media(media, live: playsVideo, muted: !playsVideo);
+            if (picture is MediaElement video) renderer.MediaLayerVideo = video;
+            FrameworkElement? next = picture is null ? null : new Border { Background = Brushes.Black, Child = picture };
             mediaLayer.Show(next, animate ? Screen?.MediaTransition ?? live.MediaTransitionNow : Transition.Cut);
         }
         if (live.MediaPaused != paused)
@@ -274,7 +275,7 @@ public sealed class StageView : Grid
         var now = DateTime.Now;
         foreach (var (item, box) in items)
         {
-            if (clocksOnly && item.Kind is not (StageItemKind.Clock or StageItemKind.Timer)) continue;
+            if (clocksOnly && item.Kind is not (StageItemKind.Clock or StageItemKind.Timer or StageItemKind.VideoCountdown)) continue;
             switch (item.Kind)
             {
                 case StageItemKind.CurrentSlide:

@@ -77,6 +77,8 @@ public sealed class StageItem
             StageItemKind.StageMessage => live.StageMessage ?? "",
             // A timer's readout is never cased; its name is drawn above it in capitals.
             StageItemKind.Timer => Timers.Format(live.TimerValue(TimerId, now)),
+            // Time left in the video playing on the media layer; nothing when none plays.
+            StageItemKind.VideoCountdown => live.VideoRemaining is { } left ? Timers.Format(left) : null,
             _ => null,
         };
         return s is not null && Uppercase && Kind != StageItemKind.Timer ? s.ToUpper(CultureInfo.CurrentCulture) : s;
