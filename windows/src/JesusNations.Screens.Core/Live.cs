@@ -29,6 +29,10 @@ public sealed class Live
     public bool Logo { get; private set; }
     /// Changes on every fire, so a slide fired again still redraws (and restarts its build).
     public int Revision { get; private set; }
+    /// The live slide's builds: when it went live and each Next press since. Null when no slide is up.
+    public BuildClock? Build { get; private set; }
+    /// The clock builds read; tests set it.
+    public Func<DateTime> Now { get; set; } = () => DateTime.UtcNow;
 
     public Presentation? Presentation => lib.Presentation(PresentationId);
     public Playlist? Playlist => lib.Playlist(PlaylistId);
@@ -83,11 +87,26 @@ public sealed class Live
         SlideTransitionNow = s.Transition ?? p.SlideTransition ?? lib.Show.SlideTransition;
         Slide = s;
         Theme = lib.ThemeFor(p);
+        if (Build is { } old) old.End = Now();
+        Build = new BuildClock(Now());
         if (s.Media is { Kind: not MediaKind.Audio } m) { Media = m; MediaPaused = false; }
         Revision++;
         Changed?.Invoke();
         ScheduleAdvance(s);
         if (s.Actions.Count > 0) Run(s.Actions);
+    }
+
+    /// How many Next presses a slide's On Each Next builds take: the most any of its text boxes needs.
+    public static int ClickSteps(Slide s, Theme theme) => s.Elements
+        .Where(e => e.Kind == ElementKind.Text)
+        .Select(e => e.StyleWith(theme).Animation is { Start: BuildStart.OnClick } a ? a.Steps(e.Text) : 0)
+        .DefaultIfEmpty(0).Max();
+
+    /// The slide leaves: its words build out if they do.
+    private void EndBuild()
+    {
+        if (Build is { } b) b.End = Now();
+        Build = null;
     }
 
     private int advanceGeneration;
@@ -145,6 +164,13 @@ public sealed class Live
     /// The next slide; past the last, the next item in the playlist; an announcement loop goes round.
     public void GoNext()
     {
+        // A slide with On Each Next builds takes a Next for each step before it moves on.
+        if (Slide is { } live && Theme is { } th && Build is { } b && b.Clicks.Count < ClickSteps(live, th))
+        {
+            b.Clicks.Add(Now());
+            Changed?.Invoke();
+            return;
+        }
         if (Presentation is { } p)
         {
             var order = Order;
@@ -483,7 +509,7 @@ public sealed class Live
 
     // MARK: Clearing
 
-    public void ClearSlide() { StopAdvance(); SlideTransitionNow = Presentation?.SlideTransition ?? lib.Show.SlideTransition; Slide = null; Revision++; Changed?.Invoke(); }
+    public void ClearSlide() { StopAdvance(); SlideTransitionNow = Presentation?.SlideTransition ?? lib.Show.SlideTransition; EndBuild(); Slide = null; Revision++; Changed?.Invoke(); }
     public void ClearMedia() { MediaTransitionNow = lib.Show.ClearFade; Media = null; Logo = false; Revision++; Changed?.Invoke(); }
 
     public void ClearAll()
@@ -492,6 +518,7 @@ public sealed class Live
         StopAdvance();
         SlideTransitionNow = Presentation?.SlideTransition ?? lib.Show.SlideTransition;
         MediaTransitionNow = lib.Show.ClearFade;
+        EndBuild();
         Slide = null;
         Media = null;
         Logo = false;
@@ -508,6 +535,7 @@ public sealed class Live
         StopAdvance();
         SlideTransitionNow = Presentation?.SlideTransition ?? lib.Show.SlideTransition;
         MediaTransitionNow = lib.Show.ClearFade;
+        EndBuild();
         Slide = null;
         Media = null;
         Logo = lib.Show.Logo is not null;

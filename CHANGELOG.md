@@ -32,6 +32,11 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   presentation's, then the show's; media fades out when cleared. Slides with a time on them move on by themselves,
   so announcement loops run. Text with letter spacing is drawn with it, and stage screens show a song's chord chart
   above the words, in the key the band plays in or as Nashville numbers, with the key beside the section name.
+- Windows plays the Mac's text builds: words, letters or lines that fade, rise, drop, slide, zoom, pop, come into
+  focus, type on or wipe on, in order, in reverse, from the middle or at random, with their continued motion (float,
+  wave, pulse, shimmer, grow, shrink, up, down) and build out, and the box behind each line arriving with its words.
+  Builds come from the theme, a presentation or a text box, as on the Mac; On Each Next builds take a Next for each
+  step before the slide moves on.
 
 - Releases: a Release workflow (a version tag, or Run workflow) builds the Mac app and Windows installers and zips
   for x64 and Arm64, signs and notarizes the Mac app and signs the Windows files when the signing secrets are set,

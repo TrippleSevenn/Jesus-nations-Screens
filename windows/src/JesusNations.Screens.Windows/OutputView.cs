@@ -98,7 +98,7 @@ public sealed class AudienceView : Grid
         {
             slideKey = sKey;
             FrameworkElement? shown = slide is null ? null
-                : SlideRenderer.Fit(renderer.SlideCanvas(slide, theme, drawThemeBackground: media is null, live: playsVideo), Brushes.Transparent);
+                : SlideRenderer.Fit(renderer.SlideCanvas(slide, theme, drawThemeBackground: media is null, live: playsVideo, build: live.Build), Brushes.Transparent);
             slideLayer.Show(shown, animate ? Screen?.SlideTransition ?? live.SlideTransitionNow : Transition.Cut);
         }
 

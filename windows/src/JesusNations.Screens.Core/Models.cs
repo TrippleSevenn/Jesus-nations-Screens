@@ -76,6 +76,17 @@ public sealed class TextStyle
     public TextGlow? Glow { get; init; }
     public TextGradient? Gradient { get; init; }
     public LineBox? LineBox { get; init; }
+    /// How the words build on when their slide goes live; null shows them at once.
+    public TextAnimation? Animation { get; init; }
+
+    /// The same style with another build.
+    public TextStyle WithAnimation(TextAnimation? a) => new()
+    {
+        Font = Font, Weight = Weight, Italic = Italic, Size = Size, Color = Color, HAlign = HAlign,
+        VAlign = VAlign, LineSpacing = LineSpacing, Uppercase = Uppercase, Shadow = Shadow, Outline = Outline,
+        OutlineColor = OutlineColor, ShrinkToFit = ShrinkToFit, Tracking = Tracking, Capitalization = Capitalization,
+        ShadowStyle = ShadowStyle, Glow = Glow, Gradient = Gradient, LineBox = LineBox, Animation = a,
+    };
 
     public static TextStyle From(JsonNode? n)
     {
@@ -103,6 +114,7 @@ public sealed class TextStyle
             Glow = o["glow"] is JsonObject g ? new TextGlow(Rgba.From(g["color"]) ?? new TextGlow().Color, g.Num("radius", 18)) : null,
             Gradient = o["gradient"] is JsonObject gr ? new TextGradient(Rgba.From(gr["color"]) ?? new TextGradient().Color, gr.Num("angle", 90)) : null,
             LineBox = o["lineBox"] is JsonObject lb ? new LineBox(Rgba.From(lb["color"]) ?? new LineBox().Color, lb.Num("padding", 18), lb.Num("radius", 8)) : null,
+            Animation = TextAnimation.From(o["animation"]),
         };
     }
 
@@ -207,7 +219,20 @@ public sealed class SlideElement
     public Box Box => Box.From(Json["box"]) ?? Box.Safe;
     /// Its own style, or null to follow the theme.
     public TextStyle? OwnStyle => Json["style"] is JsonObject s ? TextStyle.From(s) : null;
-    public TextStyle StyleWith(Theme theme) => OwnStyle ?? theme.Text;
+    /// Its style as drawn: its own or the theme's, with its build: an element that names one (the theme's, none or
+    /// its own) takes that; older libraries keep the build in the style itself.
+    public TextStyle StyleWith(Theme theme)
+    {
+        var themeText = theme.Text;
+        var s = OwnStyle ?? themeText;
+        return TextAnimation.Choice(Json["build"]) switch
+        {
+            ("theme", _) => s.WithAnimation(themeText.Animation),
+            ("off", _) => s.WithAnimation(null),
+            ("own", var a) => s.WithAnimation(a),
+            _ => s,
+        };
+    }
     public string? ImagePath => Json.Str("imagePath");
     public Rgba? Fill => Rgba.From(Json["fill"]);
     public double CornerRadius => Json.Num("cornerRadius", 0);
@@ -388,7 +413,18 @@ public sealed class Theme
 
     public Guid Id => Json.Id("id") ?? Guid.Empty;
     public string Name => Json.Str("name", "Theme");
-    public TextStyle Text => TextStyle.From(Json["text"]);
+    public TextStyle Text => overridesBuild ? TextStyle.From(Json["text"]).WithAnimation(buildOverride) : TextStyle.From(Json["text"]);
+    // A presentation's own build for every slide, in place of the theme's (none, or its own).
+    private bool overridesBuild;
+    private TextAnimation? buildOverride;
+
+    /// This theme as a presentation sees it: its build (`{"off":{}}`, `{"own":{"_0":...}}`) replaces the theme's.
+    public Theme ForPresentation(Presentation p) => TextAnimation.Choice(p.Json["build"]) switch
+    {
+        ("off", _) => new Theme(Json) { overridesBuild = true },
+        ("own", var a) => new Theme(Json) { overridesBuild = true, buildOverride = a },
+        _ => this,
+    };
     public Box TextBox => Box.From(Json["textBox"]) ?? Box.Safe;
     public Rgba Background => Rgba.From(Json["background"]) ?? Rgba.Black;
     public MediaRef? Media => MediaRef.From(Json["media"]);

@@ -136,6 +136,19 @@
       "id" : "EEEEEEEE-0000-4000-8000-000000000001",
       "name" : "Lyrics",
       "text" : {
+        "animation" : {
+          "buildOut" : false,
+          "delay" : 0,
+          "duration" : 0.59999999999999998,
+          "effect" : "rise",
+          "motion" : "none",
+          "motionSpeed" : 1,
+          "motionStrength" : 1,
+          "order" : "center",
+          "stagger" : 0.10000000000000001,
+          "start" : "withSlide",
+          "unit" : "word"
+        },
         "color" : {
           "a" : 1,
           "b" : 1,

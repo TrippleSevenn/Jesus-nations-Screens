@@ -21,8 +21,9 @@ public sealed class SlideRenderer
     public Func<string, string>? FillTokens { get; set; }
 
     /// The slide's canvas, unscaled (1920 x 1080). `drawThemeBackground` is false when media is on the media layer:
-    /// a theme's background never covers the media a slide fires.
-    public FrameworkElement SlideCanvas(Slide slide, Theme theme, bool drawThemeBackground, bool live, bool showsSlideMedia = false)
+    /// a theme's background never covers the media a slide fires. `build` is the live slide's clock: words with a
+    /// build play it from there; without one (thumbnails, previews) they show finished.
+    public FrameworkElement SlideCanvas(Slide slide, Theme theme, bool drawThemeBackground, bool live, bool showsSlideMedia = false, BuildClock? build = null)
     {
         var canvas = new System.Windows.Controls.Canvas { Width = Core.Canvas.Width, Height = Core.Canvas.Height, ClipToBounds = true };
         if (showsSlideMedia && slide.Media is { Kind: not MediaKind.Audio } m)
@@ -35,7 +36,7 @@ public sealed class SlideRenderer
             if (theme.Media is { } tm) Add(canvas, Media(tm, live, muted: true), Box.Full);
         }
         if (slide.Background is { } bg) Add(canvas, new Rectangle { Fill = Brush(bg) }, Box.Full);
-        foreach (var e in slide.Elements) Add(canvas, Element(e, theme, live), e.Box, e.Rotation, e.Opacity);
+        foreach (var e in slide.Elements) Add(canvas, Element(e, theme, live, build), e.Box, e.Rotation, e.Opacity);
         return canvas;
     }
 
@@ -67,7 +68,7 @@ public sealed class SlideRenderer
 
     // MARK: Elements
 
-    private FrameworkElement Element(SlideElement e, Theme theme, bool live)
+    private FrameworkElement Element(SlideElement e, Theme theme, bool live, BuildClock? build = null)
     {
         switch (e.Kind)
         {
@@ -75,8 +76,8 @@ public sealed class SlideRenderer
                 var style = e.StyleWith(theme);
                 // Live words ({time}, {timer:Countdown}) are redrawn as they change.
                 if (FillTokens is { } fill && TextTokens.Ticks(e.Text))
-                    return new TickingText(text => TextBox(e, style, text), e.Text, fill);
-                return TextBox(e, style);
+                    return new TickingText(text => TextBox(e, style, text, build), e.Text, fill);
+                return TextBox(e, style, build: build);
             case ElementKind.Shape:
                 return Shape(e);
             case ElementKind.Image:
@@ -92,19 +93,22 @@ public sealed class SlideRenderer
     /// Words in their box, drawn as the Mac app draws them: a box behind each line, then the outline (copies of the
     /// words offset all round, in the outline colour), then the words in their colour or gradient; the shadow and
     /// glow fall from the words and their outline together.
-    private static FrameworkElement TextBox(SlideElement e, TextStyle style, string? text = null)
+    private static FrameworkElement TextBox(SlideElement e, TextStyle style, string? text = null, BuildClock? build = null)
     {
         var box = e.Box;
         var words = style.Cased(text ?? e.Text);
+        var animation = build is null ? null : style.Animation;
+        var alignment = style.HAlign switch { HAlign.Leading => TextAlignment.Left, HAlign.Trailing => TextAlignment.Right, _ => TextAlignment.Center };
+        var typeface = new Typeface(new FontFamily($"{style.Font}, Segoe UI"), style.Italic ? FontStyles.Italic : FontStyles.Normal,
+            FontWeight.FromOpenTypeWeight(Math.Clamp(style.Weight, 1, 999)), FontStretches.Normal);
+        var lineHeight = Math.Max(1, style.Size * 1.18 + style.LineSpacing);
 
         FrameworkElement Words(Brush brush)
         {
-            var alignment = style.HAlign switch { HAlign.Leading => TextAlignment.Left, HAlign.Trailing => TextAlignment.Right, _ => TextAlignment.Center };
+            if (animation is not null && build is not null)
+                return new BuildText(words, typeface, Math.Max(1, style.Size), style.Tracking, lineHeight, Math.Max(1, box.W), alignment, brush, animation, build);
             if (style.Tracking != 0)
-                return new TrackedText(words,
-                    new Typeface(new FontFamily($"{style.Font}, Segoe UI"), style.Italic ? FontStyles.Italic : FontStyles.Normal,
-                        FontWeight.FromOpenTypeWeight(Math.Clamp(style.Weight, 1, 999)), FontStretches.Normal),
-                    Math.Max(1, style.Size), style.Tracking, Math.Max(1, style.Size * 1.18 + style.LineSpacing), Math.Max(1, box.W), alignment, brush);
+                return new TrackedText(words, typeface, Math.Max(1, style.Size), style.Tracking, lineHeight, Math.Max(1, box.W), alignment, brush);
             var t = new TextBlock
             {
                 Text = words,
@@ -167,7 +171,13 @@ public sealed class SlideRenderer
         }
 
         var layers = new Grid();
-        if (style.LineBox is { } lb)
+        if (style.LineBox is { } boxed && animation is not null && build is not null)
+        {
+            // Each line's box arrives with its words.
+            layers.Children.Add(new BuildText(words, typeface, Math.Max(1, style.Size), style.Tracking, lineHeight, Math.Max(1, box.W), alignment,
+                Brushes.Transparent, animation, build, boxes: boxed));
+        }
+        else if (style.LineBox is { } lb)
         {
             // Each line's box: the words' runs, unseen, on the box colour, which WPF paints line by line.
             var boxes = new TextBlock

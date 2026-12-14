@@ -5,11 +5,17 @@ namespace JesusNations.Screens.Core;
 public static class TextLayout
 {
     /// `width(s)` is how wide a run of letters draws, spacing included.
-    public static IReadOnlyList<string> Wrap(string text, double boxWidth, Func<string, double> width)
+    public static IReadOnlyList<string> Wrap(string text, double boxWidth, Func<string, double> width) =>
+        WrapTyped(text, boxWidth, width).Select(l => l.Text).ToList();
+
+    /// The same lines, each with the typed line (paragraph) it came from.
+    public static IReadOnlyList<(string Text, int Paragraph)> WrapTyped(string text, double boxWidth, Func<string, double> width)
     {
-        var lines = new List<string>();
+        var lines = new List<(string, int)>();
+        var para = -1;
         foreach (var typed in text.Replace("\r\n", "\n").Split('\n'))
         {
+            para++;
             var rest = typed;
             while (rest.Length > 0 && width(rest) > boxWidth)
             {
@@ -17,10 +23,10 @@ public static class TextLayout
                 var space = rest.LastIndexOf(' ', Math.Max(0, cut - 1), cut);
                 if (cut < rest.Length && rest[cut] == ' ') space = cut;
                 var at = space > 0 ? space : Math.Max(1, cut);
-                lines.Add(rest[..at].TrimEnd());
+                lines.Add((rest[..at].TrimEnd(), para));
                 rest = rest[at..].TrimStart(' ');
             }
-            lines.Add(rest);
+            lines.Add((rest, para));
         }
         return lines;
     }

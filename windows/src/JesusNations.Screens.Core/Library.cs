@@ -122,7 +122,7 @@ public sealed class Library
     public Playlist? Playlist(Guid? id) => id is null ? null : Show.Playlists.FirstOrDefault(p => p.Id == id);
 
     /// The theme a presentation is drawn with: its own, else its type's, else the first.
-    public Theme ThemeFor(Presentation p) => Theme(p.ThemeId) ?? Theme(Show.TypeThemeId(p.Kind)) ?? DefaultTheme;
+    public Theme ThemeFor(Presentation p) => (Theme(p.ThemeId) ?? Theme(Show.TypeThemeId(p.Kind)) ?? DefaultTheme).ForPresentation(p);
 
     public IEnumerable<Presentation> Search(string query)
     {
