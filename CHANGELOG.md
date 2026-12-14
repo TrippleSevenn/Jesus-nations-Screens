@@ -37,6 +37,11 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   wave, pulse, shimmer, grow, shrink, up, down) and build out, and the box behind each line arriving with its words.
   Builds come from the theme, a presentation or a text box, as on the Mac; On Each Next builds take a Next for each
   step before the slide moves on.
+- Windows plays music: the Mac's music playlists (walk-in music) with their crossfades, shuffle and loop, a slide's
+  own audio (a track shared by a run of slides keeps playing), audio from the media bin, and the music steps in
+  macros and slide actions (play a playlist, next track, stop the music; pause and resume take the music too). The
+  Controls tab has the playlists, what's playing and its progress, Pause, Next track and Stop; Clear all fades the
+  music out. The connector takes `music <playlist>|next|stop`, `stop music` and `next track`.
 
 - Releases: a Release workflow (a version tag, or Run workflow) builds the Mac app and Windows installers and zips
   for x64 and Arm64, signs and notarizes the Mac app and signs the Windows files when the signing secrets are set,

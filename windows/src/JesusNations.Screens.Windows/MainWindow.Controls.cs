@@ -53,12 +53,56 @@ public partial class MainWindow
         foreach (var m in messages) MessagePicker.Items.Add(new ComboBoxItem { Content = m.Name, Tag = m.Id });
         var keep = messages.ToList().FindIndex(m => Equals(m.Id, previous));
         MessagePicker.SelectedIndex = messages.Count == 0 ? -1 : Math.Max(0, keep);
+
+        AudioPlaylistButtons.Children.Clear();
+        var music = Lib.Show.AudioPlaylists;
+        NoAudioPlaylists.Visibility = music.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var pl in music)
+        {
+            var id = pl.Id;
+            var b = new Button { Content = pl.Name, Tag = id, ToolTip = $"Play {pl.Name} ({pl.Tracks.Count} tracks)" };
+            b.Click += (_, _) => Live.Audio.PlayPlaylist(id);
+            AudioPlaylistButtons.Children.Add(b);
+        }
+        if (musicTimer is null)
+        {
+            // The playhead moves on its own, so the bar is redrawn while music plays.
+            musicTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            musicTimer.Tick += (_, _) => RefreshMusic();
+            musicTimer.Start();
+            Live.Audio.Log = text => StatusText.Text = text;
+        }
         RefreshControls();
     }
+
+    private System.Windows.Threading.DispatcherTimer? musicTimer;
+
+    private void RefreshMusic()
+    {
+        var deck = Live.Audio;
+        var playlist = Lib.Show.AudioPlaylist(deck.PlaylistId);
+        NowPlaying.Text = deck.Playing is { } m
+            ? (deck.Paused ? "Paused: " : "") + m.Name + (playlist is null ? "" : $"  ·  {playlist.Name}")
+            : "Nothing playing";
+        TrackProgress.Value = deck.Duration > 0 ? Math.Clamp(deck.Position / deck.Duration, 0, 1) : 0;
+        PauseMusic.Content = deck.Paused ? "Resume" : "Pause";
+        foreach (var b in AudioPlaylistButtons.Children.OfType<Button>())
+            b.FontWeight = b.Tag is Guid id && id == deck.PlaylistId ? FontWeights.Bold : FontWeights.Normal;
+    }
+
+    private void PauseMusic_Click(object sender, RoutedEventArgs e)
+    {
+        if (Live.Audio.Paused) Live.Audio.Resume(); else Live.Audio.Pause();
+        RefreshMusic();
+    }
+
+    private void NextTrack_Click(object sender, RoutedEventArgs e) => Live.Audio.Next();
+    private void StopMusic_Click(object sender, RoutedEventArgs e) => Live.Audio.Stop();
 
     /// Lights what is running: the overlays up, the last macro and the moment.
     private void RefreshControls()
     {
+        RefreshMusic();
         foreach (var b in PropButtons.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>())
             b.IsChecked = b.Tag is Guid id && Live.PropIsUp(id);
         foreach (var b in MacroButtons.Children.OfType<Button>())

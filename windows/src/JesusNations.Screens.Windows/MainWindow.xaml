@@ -93,6 +93,16 @@
                 <Button Content="Show" Click="ShowMessage_Click" ToolTip="Show this message on the audience screens" />
                 <Button Content="Hide" Click="HideMessage_Click" ToolTip="Take the message down" />
               </StackPanel>
+              <TextBlock Text="MUSIC" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,14,0,4" />
+              <TextBlock x:Name="NowPlaying" Text="Nothing playing" FontSize="12" TextTrimming="CharacterEllipsis" />
+              <ProgressBar x:Name="TrackProgress" Height="4" Margin="0,4,0,4" Maximum="1" />
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="PauseMusic" Content="Pause" Click="PauseMusic_Click" ToolTip="Pause the music, or carry on from where it stopped" />
+                <Button Content="Next track" Click="NextTrack_Click" ToolTip="The playlist's next track, crossfaded" />
+                <Button Content="Stop" Click="StopMusic_Click" ToolTip="Fade the music out" />
+              </StackPanel>
+              <TextBlock x:Name="NoAudioPlaylists" Text="No music playlists yet. Make them in the Mac app." Foreground="{StaticResource InkSubtle}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" />
+              <WrapPanel x:Name="AudioPlaylistButtons" Margin="0,4,0,0" />
             </StackPanel>
           </ScrollViewer>
         </TabItem>

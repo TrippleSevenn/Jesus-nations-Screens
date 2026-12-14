@@ -264,6 +264,8 @@ public sealed class Slide
     public IReadOnlyList<SlideElement> Elements => Json.Arr("elements").Objects().Select(o => new SlideElement(o)).ToList();
     public string Notes { get => Json.Str("notes", ""); set => Json["notes"] = value; }
     public MediaRef? Media => MediaRef.From(Json["media"]);
+    /// Played with the slide on the music player, on its own (a walk-in track, a sound cue).
+    public MediaRef? Audio => MediaRef.From(Json["audio"]);
     public bool Enabled => Json.Bool("enabled", true);
     /// The slide's words alone, in one box styled by the theme, with no background: how a look's theme (a stream's
     /// lower third) shows a slide, as on the Mac.
@@ -553,6 +555,8 @@ public sealed class ShowConfig
     public IReadOnlyList<Theme> Themes => Json.Arr("themes").Objects().Select(o => new Theme(o)).ToList();
     public IReadOnlyList<Playlist> Playlists => Json.Arr("playlists").Objects().Select(o => new Playlist(o)).ToList();
     public IReadOnlyList<ScreenConfig> Screens => Json.Arr("screens").Objects().Select(o => new ScreenConfig(o)).ToList();
+    public IReadOnlyList<AudioPlaylist> AudioPlaylists => Json.Arr("audioPlaylists").Objects().Select(o => new AudioPlaylist(o)).ToList();
+    public AudioPlaylist? AudioPlaylist(Guid? id) => AudioPlaylists.FirstOrDefault(p => p.Id == id);
     public IReadOnlyList<MediaRef> MediaBin => Json.Arr("media").Objects().Select(MediaRef.From).OfType<MediaRef>().ToList();
     public MediaRef? Logo => MediaRef.From(Json["logo"]);
 
@@ -584,4 +588,18 @@ public sealed class ShowConfig
             return new Transition(TransitionKind.Dissolve, Math.Max(0.5, t.Kind == TransitionKind.Cut ? 0.6 : t.Seconds));
         }
     }
+}
+
+/// Music played as a set, one track after another, with a crossfade between them.
+public sealed class AudioPlaylist
+{
+    public JsonObject Json { get; }
+    public AudioPlaylist(JsonObject json) => Json = json;
+
+    public Guid Id => Json.Id("id") ?? Guid.Empty;
+    public string Name => Json.Str("name", "Music");
+    public IReadOnlyList<MediaRef> Tracks => Json.Arr("tracks").Objects().Select(MediaRef.From).OfType<MediaRef>().ToList();
+    public bool Shuffle => Json.Bool("shuffle", false);
+    public bool Loop => Json.Bool("loop", true);
+    public double Crossfade => Json.Num("crossfade", 3);
 }

@@ -6,6 +6,38 @@
       "three"
     ]
   },
+  "audioPlaylists" : [
+    {
+      "crossfade" : 4,
+      "id" : "AAAAAAAA-0000-4000-8000-000000000001",
+      "loop" : true,
+      "name" : "Walk-in",
+      "shuffle" : false,
+      "tracks" : [
+        {
+          "id" : "AAAA0000-0000-4000-8000-000000000001",
+          "kind" : "audio",
+          "loop" : false,
+          "muted" : false,
+          "path" : "\/Users\/someone\/Documents\/Jesus Nations Screens\/Media\/walk-in-1.mp3"
+        },
+        {
+          "id" : "AAAA0000-0000-4000-8000-000000000002",
+          "kind" : "audio",
+          "loop" : false,
+          "muted" : false,
+          "path" : "\/Users\/someone\/Documents\/Jesus Nations Screens\/Media\/not-on-this-pc.mp3"
+        },
+        {
+          "id" : "AAAA0000-0000-4000-8000-000000000003",
+          "kind" : "audio",
+          "loop" : false,
+          "muted" : false,
+          "path" : "\/Users\/someone\/Documents\/Jesus Nations Screens\/Media\/walk-in-2.mp3"
+        }
+      ]
+    }
+  ],
   "control" : {
     "httpEnabled" : false,
     "midiEnabled" : true,

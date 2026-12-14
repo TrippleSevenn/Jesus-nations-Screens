@@ -234,6 +234,7 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
         if (live.Message is { } msg) o["message"] = msg.Text;
         if (live.PropsShown.Count > 0) o["overlays"] = new JsonArray(live.PropsShown.Select(p => (JsonNode?)p.Name).ToArray());
         if (live.MediaPaused) o["media_paused"] = true;
+        if (live.Audio.Playing is { } music) o["music"] = music.Name;
         // Timers that are running or have run, in seconds as their readout shows them (left, or elapsed).
         var now = DateTime.Now;
         var timers = Timers.All(lib.Show)
@@ -681,6 +682,24 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
             case "clear messages" or "clear message" or "hide message" or "hide messages" or "message hide" or "message clear": live.HideMessage(); return Done();
             case "pause media" or "pause": live.Perform(LiveAction.Make("pauseMedia")); return Done();
             case "resume media" or "resume" or "play": live.Perform(LiveAction.Make("resumeMedia")); return Done();
+            case "stop music" or "stop the music" or "fade music" or "fade out music" or "fade the music" or "clear audio" or "clear music":
+                live.Audio.Stop(); return Done();
+            case "next track" or "skip track": live.Audio.Next(); return Done();
+        }
+        if (words.Length >= 2 && words[0] is "music" or "audio")
+        {
+            switch (Rest(1).ToLowerInvariant())
+            {
+                case "next" or "skip": live.Audio.Next(); return Done();
+                case "stop" or "off" or "fade" or "fade out": live.Audio.Stop(); return Done();
+            }
+            var all = lib.Show.AudioPlaylists;
+            var want = Rest(1);
+            var pl = all.FirstOrDefault(x => string.Equals(x.Name, want, StringComparison.OrdinalIgnoreCase))
+                ?? all.FirstOrDefault(x => x.Name.Contains(want, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ToolException(NotFound("music playlist", want, all.Select(x => x.Name)));
+            live.Audio.PlayPlaylist(pl.Id);
+            return Done();
         }
         if (words.Length >= 2 && words[0] == "macro")
         {
@@ -802,7 +821,7 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
                    "playlist <name> item <n> [slide <m>], presentation <name> [<n>], group <name>, go to <group>, media <name>, " +
                    "stage <message>, hide stage, timer start|stop|reset|restart [<name>], timer add|subtract <minutes> [<name>], " +
                    "macro <name>, overlay <name>, clear overlays, message <name> [<words> | field=value; ...], hide message, look <name>, " +
-                   "pause media, resume media.", true);
+                   "pause media, resume media, music <music playlist>|next|stop, stop music, next track.", true);
 
         ToolResult Done() => new(Text(LiveState()));
     }
@@ -1034,7 +1053,7 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
          "inputSchema":{"type":"object","properties":{
            "presentation":{"type":"string"},"media":{"type":"string"},
            "slides":{"type":"array","items":{"type":"integer"},"description":"1 based, play order; omit for every slide"}},"required":["presentation","media"]}},
-        {"name":"live","description":"Control the screens right now. One command per call: next, previous, next item, previous item, clear all, clear slide, clear media, logo, outputs on|off|toggle, slide <n>, item <n> [slide <m>], playlist <name> item <n> [slide <m>], presentation <name> [<n>], group <name>, go to <group>, media <media bin item>, stage <message> (words for the stage screens only), hide stage, timer start|stop|reset|restart [<name>], timer add|subtract <minutes> [<name>], macro <name>, overlay <name> (puts it up or takes it down), clear overlays, message <name> [<words> | field=value; field=value], hide message, look <name>, pause media, resume media. Returns what is on the screens after it.",
+        {"name":"live","description":"Control the screens right now. One command per call: next, previous, next item, previous item, clear all, clear slide, clear media, logo, outputs on|off|toggle, slide <n>, item <n> [slide <m>], playlist <name> item <n> [slide <m>], presentation <name> [<n>], group <name>, go to <group>, media <media bin item>, stage <message> (words for the stage screens only), hide stage, timer start|stop|reset|restart [<name>], timer add|subtract <minutes> [<name>], macro <name>, overlay <name> (puts it up or takes it down), clear overlays, message <name> [<words> | field=value; field=value], hide message, look <name>, pause media, resume media, music <music playlist>|next|stop, stop music, next track. Returns what is on the screens after it.",
          "inputSchema":{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}},
         {"name":"open","description":"Show a presentation or playlist on the operator's screen (does not change what is live).",
          "inputSchema":{"type":"object","properties":{"presentation":{"type":"string"},"playlist":{"type":"string"}},"required":[]}}

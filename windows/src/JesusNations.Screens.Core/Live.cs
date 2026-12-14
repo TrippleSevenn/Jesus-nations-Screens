@@ -7,7 +7,15 @@ namespace JesusNations.Screens.Core;
 public sealed class Live
 {
     private readonly Library lib;
-    public Live(Library library) => lib = library;
+    public Live(Library library)
+    {
+        lib = library;
+        Audio = new AudioDeck(library);
+        Audio.Changed += () => Changed?.Invoke();
+    }
+
+    /// The music player: walk-in playlists, slides' audio and sound cues.
+    public AudioDeck Audio { get; }
 
     public event Action? Changed;
 
@@ -92,6 +100,9 @@ public sealed class Live
         if (s.Media is { Kind: not MediaKind.Audio } m) { Media = m; MediaPaused = false; }
         Revision++;
         Changed?.Invoke();
+        // Sound plays beside the screens; a track already playing (a run of slides sharing one) keeps going.
+        if (s.Media is { Kind: MediaKind.Audio } sa && !Audio.IsPlaying(sa)) Audio.Play(sa);
+        if (s.Audio is { } a && !Audio.IsPlaying(a)) Audio.Play(a);
         ScheduleAdvance(s);
         if (s.Actions.Count > 0) Run(s.Actions);
     }
@@ -153,7 +164,7 @@ public sealed class Live
 
     public void PlayMedia(MediaRef m, Transition? transition = null)
     {
-        if (m.Kind == MediaKind.Audio) return;   // audio has its own deck; not on the screens
+        if (m.Kind == MediaKind.Audio) { Audio.Play(m); return; }   // audio has its own deck; not on the screens
         MediaTransitionNow = transition ?? lib.Show.MediaTransition;
         Media = m;
         MediaPaused = false;
@@ -335,8 +346,11 @@ public sealed class Live
             case "stopTimer": if (a.Id0 is { } t2) StopTimer(t2); return true;
             case "resetTimer": if (a.Id0 is { } t3) ResetTimer(t3); return true;
             case "playMedia": if (MediaRef.From(v["_0"]) is { } pm) PlayMedia(pm); return true;
-            case "pauseMedia": MediaPaused = true; Changed?.Invoke(); return true;
-            case "resumeMedia": MediaPaused = false; Changed?.Invoke(); return true;
+            case "pauseMedia": MediaPaused = true; Audio.Pause(); Changed?.Invoke(); return true;
+            case "resumeMedia": MediaPaused = false; Audio.Resume(); Changed?.Invoke(); return true;
+            case "playAudioPlaylist": if (a.Id0 is { } apl) Audio.PlayPlaylist(apl); return true;
+            case "nextTrack": Audio.Next(); return true;
+            case "stopAudio": Audio.Stop(); return true;
             default: return false;
         }
     }
@@ -524,6 +538,7 @@ public sealed class Live
         Logo = false;
         props.Clear();
         Message = null;
+        Audio.Stop();
         Revision++;
         Changed?.Invoke();
     }
