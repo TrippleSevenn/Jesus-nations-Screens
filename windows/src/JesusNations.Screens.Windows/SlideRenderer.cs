@@ -292,8 +292,16 @@ public sealed class SlideRenderer
                 return player;
             case MediaKind.Video:
                 return Marker("▶ " + m.Name);
+            case MediaKind.Camera when live:
+                return new CameraView(m, stretch);
+            case MediaKind.Camera:
+                return Marker("Camera: " + m.Name);   // thumbnails don't open the camera
+            case MediaKind.Ndi when live:
+                return new NdiView(m, stretch);
+            case MediaKind.Ndi:
+                return Marker("NDI: " + m.Name);
             default:
-                // Cameras, NDI and app windows are Mac sources: shown as what they are.
+                // App windows are a Mac source: shown as what they are.
                 return Marker(m.Kind + ": " + m.Name);
         }
     }

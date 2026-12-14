@@ -242,6 +242,57 @@ public partial class MainWindow : Window, IToolHost
         RefreshItems(pl.Items.Count - 1);
     }
 
+    /// Lists this computer's cameras; the one picked goes into the service as a live picture, stored the way the
+    /// Mac stores a camera ("camera:<device id>"), with its name so another Windows computer can find it by name.
+    private async void AddCamera_Click(object sender, RoutedEventArgs e)
+    {
+        if (CurrentPlaylist is not { } pl || sender is not FrameworkElement button) return;
+        var cameras = await CameraFeed.List();
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        if (cameras.Count == 0) menu.Items.Add(new MenuItem { Header = "No camera is connected", IsEnabled = false });
+        foreach (var (id, name) in cameras)
+        {
+            var item = new MenuItem { Header = name };
+            item.Click += (_, _) =>
+            {
+                var m = MediaRef.Make(CameraFeed.Prefix + id, MediaKind.Camera);
+                m.Json["muted"] = true;
+                m.Json["name"] = name;
+                pl.Add(PlaylistItem.ForMedia(m));
+                if (!Lib.Show.MediaBin.Any(x => x.Path == m.Path)) Lib.Show.AddMedia(MediaRef.From(m.Json.DeepClone())!);
+                Lib.MarkShowChanged();
+                RefreshItems(pl.Items.Count - 1);
+            };
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
+    /// Lists the NDI sources on the network (waiting a moment for them to answer); the one picked goes into the
+    /// service, stored as the Mac stores it ("ndi:<source name>").
+    private async void AddNdi_Click(object sender, RoutedEventArgs e)
+    {
+        if (CurrentPlaylist is not { } pl || sender is not FrameworkElement button) return;
+        if (NdiLib.Runtime is null) { MessageBox.Show(this, NdiLib.Missing, "Add NDI", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        var sources = await Task.Run(() => NdiLib.Sources(1500));
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        if (sources.Count == 0) menu.Items.Add(new MenuItem { Header = "No NDI sources found on the network", IsEnabled = false });
+        foreach (var source in sources)
+        {
+            var item = new MenuItem { Header = NdiNames.Short(source) };
+            item.Click += (_, _) =>
+            {
+                var m = NdiNames.Ref(source);
+                pl.Add(PlaylistItem.ForMedia(m));
+                if (!Lib.Show.MediaBin.Any(x => x.Path == m.Path)) Lib.Show.AddMedia(MediaRef.From(m.Json.DeepClone())!);
+                Lib.MarkShowChanged();
+                RefreshItems(pl.Items.Count - 1);
+            };
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
     private void MoveUp_Click(object sender, RoutedEventArgs e) => MoveItem(-1);
     private void MoveDown_Click(object sender, RoutedEventArgs e) => MoveItem(+1);
 
@@ -307,6 +358,82 @@ public partial class MainWindow : Window, IToolHost
         SearchBox.Text = "";
         RefreshLibraryList();
         LibraryList.SelectedItem = LibraryList.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag is Guid g && g == p.Id);
+    }
+
+    private void Import_Click(object sender, RoutedEventArgs e)
+    {
+        var songs = string.Join(";", TextImport.Extensions.Select(x => "*" + x));
+        var pictures = string.Join(";", ImageImport.Extensions.Select(x => "*" + x));
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Import songs or pictures",
+            Multiselect = true,
+            Filter = $"Songs and pictures|{songs};{pictures}|Songs|{songs}|Pictures (one slide each)|{pictures}|All files|*.*",
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        var files = dialog.FileNames;
+        var images = files.Where(ImageImport.IsImage).ToList();
+        var made = new List<Presentation>();
+        var problems = new List<string>();
+        foreach (var f in files.Where(f => !ImageImport.IsImage(f)))
+        {
+            try { made.Add(TextImport.Any(f)); }
+            catch (ImportException ex) { problems.Add(ex.Message); }
+            catch (Exception ex) { problems.Add($"{System.IO.Path.GetFileName(f)}: {ex.Message}"); }
+        }
+        if (images.Count > 0)
+        {
+            var ordered = ImageImport.Ordered(images);
+            try { made.Add(ImageImport.Deck(ImageImport.Name(ordered), ordered, Lib.MediaDir, PixelSize)); }
+            catch (Exception ex) { problems.Add(ex.Message); }
+        }
+        FinishImport(made, problems);
+    }
+
+    private void ImportFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "A folder of pictures to make into slides" };
+        if (dialog.ShowDialog(this) != true) return;
+        var folder = dialog.FolderName;
+        var made = new List<Presentation>();
+        var problems = new List<string>();
+        try
+        {
+            var images = ImageImport.Images(folder);
+            if (images.Count == 0) problems.Add($"There are no pictures in {System.IO.Path.GetFileName(folder)}.");
+            else made.Add(ImageImport.Deck(System.IO.Path.GetFileName(folder.TrimEnd('\\', '/')), images, Lib.MediaDir, PixelSize));
+        }
+        catch (Exception ex) { problems.Add(ex.Message); }
+        FinishImport(made, problems);
+    }
+
+    /// A picture's size in pixels, read from its header without decoding it all.
+    private static (double W, double H)? PixelSize(string path)
+    {
+        try
+        {
+            using var s = System.IO.File.OpenRead(path);
+            var frame = System.Windows.Media.Imaging.BitmapFrame.Create(s, System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation,
+                System.Windows.Media.Imaging.BitmapCacheOption.None);
+            return (frame.PixelWidth, frame.PixelHeight);
+        }
+        catch (Exception) { return null; }
+    }
+
+    private void FinishImport(List<Presentation> made, List<string> problems)
+    {
+        foreach (var p in made) Lib.Add(p);
+        if (made.Count > 0)
+        {
+            SearchBox.Text = "";
+            RefreshLibraryList();
+            var last = made[^1].Id;
+            LibraryList.SelectedItem = LibraryList.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag is Guid g && g == last);
+            StatusText.Text = made.Count == 1 ? $"Imported {made[0].Name}." : $"Imported {made.Count} presentations.";
+        }
+        if (problems.Count > 0)
+            MessageBox.Show(this, string.Join("\n", problems), made.Count > 0 ? "Some files weren't imported" : "Nothing imported",
+                MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void EditSong_Click(object sender, RoutedEventArgs e)

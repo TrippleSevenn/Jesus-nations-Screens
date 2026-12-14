@@ -53,6 +53,8 @@
             </DockPanel>
             <WrapPanel DockPanel.Dock="Bottom" Margin="6">
               <Button Content="Add media…" Click="AddMedia_Click" />
+              <Button Content="Add camera…" Click="AddCamera_Click" />
+              <Button Content="Add NDI…" Click="AddNdi_Click" ToolTip="A video source from another computer or app on the network (needs the free NDI Runtime)" />
               <Button Content="↑" Click="MoveUp_Click" ToolTip="Move up" />
               <Button Content="↓" Click="MoveDown_Click" ToolTip="Move down" />
               <Button Content="Remove" Click="RemoveItem_Click" />
@@ -67,6 +69,8 @@
                      ToolTip="Search names and words" />
             <WrapPanel DockPanel.Dock="Bottom" Margin="6">
               <Button Content="New…" Click="NewSong_Click" />
+              <Button Content="Import…" Click="Import_Click" ToolTip="Songs from text, ChordPro, OpenLyrics or ProPresenter files, or pictures as slides" />
+              <Button Content="Pictures folder…" Click="ImportFolder_Click" ToolTip="A folder of pictures (a slide deck exported as images) as one presentation" />
               <Button Content="Edit words…" Click="EditSong_Click" />
               <Button Content="Add to service" Click="AddToService_Click" />
               <Button Content="Delete" Click="DeleteSong_Click" />

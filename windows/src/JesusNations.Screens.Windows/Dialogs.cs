@@ -198,6 +198,8 @@ public sealed class ScreensWindow : Window
             var pick = new ComboBox { ToolTip = "On the Mac: " + s.MacOutput };
             pick.Items.Add(new ComboBoxItem { Content = "None", Tag = "none" });
             pick.Items.Add(new ComboBoxItem { Content = "Window (to try things)", Tag = "window" });
+            pick.Items.Add(new ComboBoxItem { Content = "NDI: " + NdiNames.OutputName(s), Tag = NdiNames.Target });
+            pick.Items.Add(new ComboBoxItem { Content = "NDI with transparency (lower thirds)", Tag = NdiNames.TargetAlpha });
             foreach (var d in displays)
                 pick.Items.Add(new ComboBoxItem
                 {
@@ -219,6 +221,8 @@ public sealed class ScreensWindow : Window
                 App.Settings.Outputs[s.Id] = target;
                 App.Settings.Save();
                 App.Outputs.Apply();
+                if (NdiNames.IsTarget(target) && App.Outputs.Problem is { } problem)
+                    MessageBox.Show(this, problem, "Set up screens", MessageBoxButton.OK, MessageBoxImage.Information);
             };
 
             var remove = new Button { Content = "Remove", ToolTip = "Remove this screen from the library" };

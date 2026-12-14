@@ -55,6 +55,15 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   their length or time of day, macros whose steps are typed as they're said ("look Stream", "wait 5") or added as
   sends to other gear, message wording with fields, an overlay's words and auto clear, and which layers each screen
   shows in a look. They're written with every field the Mac needs, so either computer runs what the other made.
+- Windows imports songs and pictures (*Import…*, *Pictures folder…*): ProPresenter 7 and 6 files (groups and their
+  colours, arrangements, notes, placed text boxes with their style, chords and media found beside the library),
+  plain lyrics and SongSelect text, ChordPro (chords kept for the stage), OpenLyrics with its verse order, and a
+  folder of pictures as one slide each in name order. A file it can't read says why.
+- Windows shows cameras and NDI sources on the media layer, as the Mac does (*Add camera…*, *Add NDI…*), stored the
+  Mac's way so a service made on either computer shows the same feed; a camera from a Mac library opens this PC's
+  camera when its id isn't here. A screen's output can be NDI, with or without transparency, sent as "Jesus Nations
+  Screens <screen>" at 30 frames a second (a still picture once a second). NDI needs the free NDI Runtime, loaded
+  as NDI documents for other apps; without it the app says so.
 
 - Releases: a Release workflow (a version tag, or Run workflow) builds the Mac app and Windows installers and zips
   for x64 and Arm64, signs and notarizes the Mac app and signs the Windows files when the signing secrets are set,

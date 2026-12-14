@@ -12,6 +12,7 @@ public sealed class OutputWindow : Window
     public string Target { get; private set; }
     private readonly AudienceView? audience;
     private readonly StageView? stage;
+    private readonly NdiSender? ndi;
 
     public OutputWindow(ScreenConfig screen, string target, Library lib, Live live, SlideRenderer renderer)
     {
@@ -25,7 +26,24 @@ public sealed class OutputWindow : Window
         if (screen.Role == ScreenRole.Stage) Content = stage = new StageView(lib, live, renderer, screen.Id);
         else Content = audience = new AudienceView(lib, live, renderer, playsVideo: true, screen.Id);
 
-        if (target == "window")
+        if (NdiNames.IsTarget(target))
+        {
+            // Sent over NDI, not shown: drawn at the screen's size in a window kept off every display.
+            var alpha = target == NdiNames.TargetAlpha;
+            var view = (FrameworkElement)Content;
+            view.Width = screen.Width;
+            view.Height = screen.Height;
+            if (alpha) { Background = Brushes.Transparent; if (audience is not null) audience.Background = Brushes.Transparent; if (stage is not null) stage.Background = Brushes.Transparent; }
+            Content = new System.Windows.Controls.Canvas { Children = { view } };
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            ShowInTaskbar = false;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = -32000; Top = -32000; Width = 16; Height = 16;
+            ndi = new NdiSender(view, NdiNames.OutputName(screen), screen.Width, screen.Height, alpha);
+            Closed += (_, _) => ndi.Dispose();
+        }
+        else if (target == "window")
         {
             Width = 960;
             Height = 540 + SystemParameters.WindowCaptionHeight;
@@ -43,7 +61,7 @@ public sealed class OutputWindow : Window
     /// Covers its display exactly, in physical pixels.
     public void Place()
     {
-        if (Displays.Find(Target) is { } d) Displays.Cover(this, d);
+        if (ndi is null && Displays.Find(Target) is { } d) Displays.Cover(this, d);
     }
 
     public void Update()
@@ -64,6 +82,8 @@ public sealed class OutputManager
 
     /// Off takes every output down at once (the operator's safety switch); on puts them back.
     public bool Enabled { get; private set; } = true;
+    /// Why an output couldn't start (NDI not installed), for Setup to show; null when all is well.
+    public string? Problem { get; private set; }
 
     public OutputManager(Library library, Live live, SlideRenderer renderer, LocalSettings settings)
     {
@@ -87,11 +107,13 @@ public sealed class OutputManager
     public void Apply()
     {
         var wanted = new Dictionary<Guid, (ScreenConfig Screen, string Target)>();
+        Problem = null;
         if (Enabled)
             foreach (var s in lib.Show.Screens.Where(s => s.Enabled))
             {
                 var t = settings.OutputFor(s.Id);
-                if (t == "window" || (t != "none" && Displays.Find(t) is not null)) wanted[s.Id] = (s, t);
+                if (NdiNames.IsTarget(t) && NdiLib.Runtime is null) { Problem = NdiLib.Missing; continue; }
+                if (t == "window" || NdiNames.IsTarget(t) || (t != "none" && Displays.Find(t) is not null)) wanted[s.Id] = (s, t);
             }
 
         foreach (var (id, w) in windows.ToList())

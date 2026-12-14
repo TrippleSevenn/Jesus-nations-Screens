@@ -259,4 +259,36 @@ public class LibraryTests
         Assert.Equal("none", back.OutputFor(Guid.NewGuid()));
         Assert.Equal(@"D:\Church\Library", back.LibraryPath);
     }
+
+    [Fact]
+    public void CamerasKeepTheMacsFormAndAName()
+    {
+        // The Mac writes a camera with only its device id in the path.
+        var mac = MediaRef.From(JsonNode.Parse("""{"id":"AAAAAAAA-0000-4000-8000-000000000009","path":"camera:0x1420000046d0825","kind":"camera","loop":true,"muted":true}"""))!;
+        Assert.Equal(MediaKind.Camera, mac.Kind);
+        Assert.Equal("Camera", mac.Name);
+        mac.Json["name"] = "Front of house";
+        Assert.Equal("Front of house", mac.Name);
+        Assert.Equal("camera:0x1420000046d0825", mac.Path);
+    }
+
+    [Fact]
+    public void NdiSourcesKeepTheMacsFormAndReadShort()
+    {
+        var m = NdiNames.Ref("STUDIO-MAC.LOCAL (Program Out)");
+        Assert.Equal("ndi:STUDIO-MAC.LOCAL (Program Out)", m.Path);
+        Assert.Equal(MediaKind.Ndi, m.Kind);
+        Assert.Equal("Program Out · studio-mac", m.Name);
+        Assert.Equal("Plain", NdiNames.Short("Plain"));
+        Assert.True(NdiNames.IsTarget("ndi") && NdiNames.IsTarget("ndi-alpha") && !NdiNames.IsTarget("window"));
+    }
+
+    [Fact]
+    public void NdiAlphaIsSentStraight()
+    {
+        // Half-transparent white, premultiplied as WPF draws it, then opaque and clear pixels that stay as they are.
+        byte[] px = [128, 128, 128, 128, 10, 20, 30, 255, 0, 0, 0, 0];
+        NdiNames.Unpremultiply(px);
+        Assert.Equal(new byte[] { 255, 255, 255, 128, 10, 20, 30, 255, 0, 0, 0, 0 }, px);
+    }
 }

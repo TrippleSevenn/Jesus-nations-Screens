@@ -24,12 +24,18 @@ app, so a church can run the screens from either, or share one library between a
 - **Keys:** Right, Space or Page Down for the next slide; Left or Page Up for the previous; F1 clears everything, F2
   the words, F3 the media, F4 to the logo.
 
+## Cameras and NDI
+
+*Add camera…* puts one of this PC's cameras into the service; Windows asks once whether the app may use it (Settings,
+Privacy, Camera). *Add NDI…* lists NDI sources on the network, and in *Set up screens* a screen's output can be NDI.
+NDI needs the free NDI Runtime from ndi.video (it also comes with NDI Tools).
+
 ## Not yet on Windows
 
 These are in the Mac app and still to come here: on stage screens, playback sync and other
 screens' output (the rest of a Mac stage layout shows); designing overlays, messages and stage layouts (made on the
-Mac, they show here; their words change here); macro and slide steps for canvases; NDI and
-DeckLink outputs, cameras, playback sync, and importing from other apps. Slides that use them still show; the parts the Windows app doesn't
+Mac, they show here; their words change here); macro and slide steps for canvases; Blackmagic (DeckLink) outputs,
+which need Blackmagic's SDK built in; app windows as media; and importing Keynote, PowerPoint, PDF and Planning Center. Slides that use them still show; the parts the Windows app doesn't
 draw are left out, and saving never removes them from the library.
 
 ## Claude

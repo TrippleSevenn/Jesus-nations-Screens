@@ -184,7 +184,10 @@ public sealed class MediaRef
     };
     public bool Loop => Json.Bool("loop", true);
     public bool Muted => Json.Bool("muted", false);
-    public string Name => Kind == MediaKind.Color ? Path : System.IO.Path.GetFileName(Path.Replace('\\', '/').Split('/').Last());
+    public string Name => Kind == MediaKind.Color ? Path
+        : Kind == MediaKind.Camera ? Json.Str("name") ?? "Camera"     // the Mac keeps only the device id
+        : Kind == MediaKind.Ndi ? NdiNames.Short(NdiNames.Source(this))
+        : System.IO.Path.GetFileName(Path.Replace('\\', '/').Split('/').Last());
 
     public static MediaKind KindForFile(string path) => System.IO.Path.GetExtension(path).ToLowerInvariant() switch
     {

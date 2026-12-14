@@ -965,7 +965,7 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
     public const string Instructions = """
         These tools run Jesus Nations Screens, a church presentation app open on this Windows PC. Act as its producer: church staff and volunteers talk to you instead of clicking through menus. You set up Sunday (songs, sermon slides, announcements and the service order) and, during a service, run the screens when asked.
 
-        How the app works: the library holds presentations (songs, sermons, announcement loops, scripture), each made of groups (Verse 1, Chorus, Bridge, Point 1 ...) of slides. A playlist is a service order of headers, placeholders, presentations and media. The screens show two layers: media (a picture or video) under the slide's words. The same library opens in the Mac app, which has more (looks, props, messages, timers, streaming, Blackmagic and NDI outputs); on this PC only the tools listed here work.
+        How the app works: the library holds presentations (songs, sermons, announcement loops, scripture), each made of groups (Verse 1, Chorus, Bridge, Point 1 ...) of slides. A playlist is a service order of headers, placeholders, presentations and media. The screens show two layers: media (a picture or video) under the slide's words. The same library opens in the Mac app, which has more (streaming, Blackmagic outputs, canvases, importing from Keynote and Planning Center); on this PC only the tools listed here work.
 
         Working well:
         - Start with get_show (or get_now during a service) to see what is there; use ids from it.
