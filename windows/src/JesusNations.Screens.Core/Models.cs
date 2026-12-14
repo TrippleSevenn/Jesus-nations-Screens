@@ -71,6 +71,11 @@ public sealed class TextStyle
     public bool ShrinkToFit { get; init; } = true;
     public double Tracking { get; init; }
     public string Capitalization { get; init; } = "asTyped";
+    /// The shadow's look when Shadow is on; the classic soft one when the Mac app hasn't set one.
+    public TextShadow ShadowStyle { get; init; } = new();
+    public TextGlow? Glow { get; init; }
+    public TextGradient? Gradient { get; init; }
+    public LineBox? LineBox { get; init; }
 
     public static TextStyle From(JsonNode? n)
     {
@@ -92,6 +97,12 @@ public sealed class TextStyle
             ShrinkToFit = o.Bool("shrinkToFit", true),
             Tracking = o.Num("tracking", 0),
             Capitalization = o.Str("capitalization", "asTyped"),
+            ShadowStyle = o["shadowStyle"] is JsonObject sh
+                ? new TextShadow(Rgba.From(sh["color"]) ?? new TextShadow().Color, sh.Num("blur", 10), sh.Num("x", 0), sh.Num("y", 4))
+                : new TextShadow(),
+            Glow = o["glow"] is JsonObject g ? new TextGlow(Rgba.From(g["color"]) ?? new TextGlow().Color, g.Num("radius", 18)) : null,
+            Gradient = o["gradient"] is JsonObject gr ? new TextGradient(Rgba.From(gr["color"]) ?? new TextGradient().Color, gr.Num("angle", 90)) : null,
+            LineBox = o["lineBox"] is JsonObject lb ? new LineBox(Rgba.From(lb["color"]) ?? new LineBox().Color, lb.Num("padding", 18), lb.Num("radius", 8)) : null,
         };
     }
 
@@ -107,6 +118,29 @@ public sealed class TextStyle
             _ => s,
         };
     }
+}
+
+/// The Mac app's text effects, with its defaults for anything a library leaves out.
+public sealed record TextShadow(Rgba Color, double Blur = 10, double X = 0, double Y = 4)
+{
+    public TextShadow() : this(new Rgba(0, 0, 0, 0.65)) { }
+}
+
+public sealed record TextGlow(Rgba Color, double Radius = 18)
+{
+    public TextGlow() : this(new Rgba(202 / 255.0, 231 / 255.0, 249 / 255.0, 0.9)) { }
+}
+
+/// The text colour fading to Color across the words; Angle 90 is top to bottom, 0 left to right.
+public sealed record TextGradient(Rgba Color, double Angle = 90)
+{
+    public TextGradient() : this(new Rgba(202 / 255.0, 231 / 255.0, 249 / 255.0)) { }
+}
+
+/// A box behind each line of words, as captions and lower thirds have.
+public sealed record LineBox(Rgba Color, double Padding = 18, double Radius = 8)
+{
+    public LineBox() : this(new Rgba(0, 0, 0, 0.7)) { }
 }
 
 public enum MediaKind { Image, Video, Audio, Color, Camera, Ndi, Window, Unknown }

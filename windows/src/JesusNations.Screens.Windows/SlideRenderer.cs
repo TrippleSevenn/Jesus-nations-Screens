@@ -60,31 +60,99 @@ public sealed class SlideRenderer
         return new Border();
     }
 
+    /// Words in their box, drawn as the Mac app draws them: a box behind each line, then the outline (copies of the
+    /// words offset all round, in the outline colour), then the words in their colour or gradient; the shadow and
+    /// glow fall from the words and their outline together.
     private static FrameworkElement TextBox(SlideElement e, TextStyle style)
     {
         var box = e.Box;
-        var text = new TextBlock
+        var words = style.Cased(e.Text);
+
+        TextBlock Words(Brush brush)
         {
-            Text = style.Cased(e.Text),
-            Width = Math.Max(1, box.W),
-            TextWrapping = TextWrapping.Wrap,
-            FontFamily = new FontFamily($"{style.Font}, Segoe UI"),
-            FontWeight = FontWeight.FromOpenTypeWeight(Math.Clamp(style.Weight, 1, 999)),
-            FontStyle = style.Italic ? FontStyles.Italic : FontStyles.Normal,
-            FontSize = Math.Max(1, style.Size),
-            Foreground = Brush(style.Color),
-            TextAlignment = style.HAlign switch { HAlign.Leading => TextAlignment.Left, HAlign.Trailing => TextAlignment.Right, _ => TextAlignment.Center },
-            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
-            LineHeight = Math.Max(1, style.Size * 1.18 + style.LineSpacing),
-        };
+            var t = new TextBlock
+            {
+                Text = words,
+                Width = Math.Max(1, box.W),
+                TextWrapping = TextWrapping.Wrap,
+                FontFamily = new FontFamily($"{style.Font}, Segoe UI"),
+                FontWeight = FontWeight.FromOpenTypeWeight(Math.Clamp(style.Weight, 1, 999)),
+                FontStyle = style.Italic ? FontStyles.Italic : FontStyles.Normal,
+                FontSize = Math.Max(1, style.Size),
+                Foreground = brush,
+                TextAlignment = style.HAlign switch { HAlign.Leading => TextAlignment.Left, HAlign.Trailing => TextAlignment.Right, _ => TextAlignment.Center },
+                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                LineHeight = Math.Max(1, style.Size * 1.18 + style.LineSpacing),
+            };
+            return t;
+        }
+
+        var glyphs = new Grid();
+        if (style.Outline > 0)
+        {
+            var outline = Brush(style.OutlineColor);
+            var n = style.Outline > 4 ? 16 : 8;
+            for (var k = 0; k < n; k++)
+            {
+                var a = k * 2 * Math.PI / n;
+                var copy = Words(outline);
+                copy.RenderTransform = new TranslateTransform(Math.Cos(a) * style.Outline, Math.Sin(a) * style.Outline);
+                glyphs.Children.Add(copy);
+            }
+        }
+        glyphs.Children.Add(Words(style.Gradient is { } g ? Gradient(style.Color, g) : Brush(style.Color)));
+
+        FrameworkElement drawn = glyphs;
         if (style.Shadow)
-            text.Effect = new DropShadowEffect { BlurRadius = 10, ShadowDepth = 3, Direction = 270, Opacity = 0.65, Color = Colors.Black };
+        {
+            var sh = style.ShadowStyle;
+            var direction = Math.Atan2(-sh.Y, sh.X) * 180 / Math.PI;
+            drawn = new Border
+            {
+                Child = drawn,
+                Effect = new DropShadowEffect
+                {
+                    BlurRadius = sh.Blur * 1.5, ShadowDepth = Math.Sqrt(sh.X * sh.X + sh.Y * sh.Y),
+                    Direction = direction < 0 ? direction + 360 : direction,
+                    Color = Color.FromRgb(Byte(sh.Color.R), Byte(sh.Color.G), Byte(sh.Color.B)), Opacity = Math.Clamp(sh.Color.A, 0, 1),
+                },
+            };
+        }
+        if (style.Glow is { } glow && glow.Radius > 0)
+        {
+            drawn = new Border
+            {
+                Child = drawn,
+                Effect = new DropShadowEffect
+                {
+                    BlurRadius = glow.Radius * 2, ShadowDepth = 0,
+                    Color = Color.FromRgb(Byte(glow.Color.R), Byte(glow.Color.G), Byte(glow.Color.B)), Opacity = Math.Clamp(glow.Color.A, 0, 1),
+                },
+            };
+        }
+
+        var layers = new Grid();
+        if (style.LineBox is { } lb)
+        {
+            // Each line's box: the words' runs, unseen, on the box colour, which WPF paints line by line.
+            var boxes = Words(Brushes.Transparent);
+            boxes.Text = "";
+            var pad = new string('\u2009', Math.Max(0, (int)Math.Round(lb.Padding / Math.Max(1, style.Size * 0.2))));
+            var lines = words.Split('\n');
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (i > 0) boxes.Inlines.Add(new System.Windows.Documents.LineBreak());
+                if (lines[i].Length > 0) boxes.Inlines.Add(new System.Windows.Documents.Run(pad + lines[i] + pad) { Background = Brush(lb.Color) });
+            }
+            layers.Children.Add(boxes);
+        }
+        layers.Children.Add(drawn);
 
         var vertical = style.VAlign switch { VAlign.Top => VerticalAlignment.Top, VAlign.Bottom => VerticalAlignment.Bottom, _ => VerticalAlignment.Center };
         FrameworkElement inner = style.ShrinkToFit
-            ? new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = text, VerticalAlignment = vertical }
-            : text;
-        if (!style.ShrinkToFit) text.VerticalAlignment = vertical;
+            ? new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = layers, VerticalAlignment = vertical }
+            : layers;
+        if (!style.ShrinkToFit) layers.VerticalAlignment = vertical;
         return new Border
         {
             Background = e.Fill is { } f ? Brush(f) : null,
@@ -94,6 +162,18 @@ public sealed class SlideRenderer
             ClipToBounds = !style.ShrinkToFit,
             Child = inner,
         };
+    }
+
+    /// The text colour fading to the gradient's colour, along its angle, as the Mac app lays it.
+    private static Brush Gradient(Rgba from, TextGradient g)
+    {
+        var a = g.Angle * Math.PI / 180;
+        double dx = Math.Cos(a) / 2, dy = Math.Sin(a) / 2;
+        var brush = new LinearGradientBrush(Color.FromArgb(Byte(from.A), Byte(from.R), Byte(from.G), Byte(from.B)),
+            Color.FromArgb(Byte(g.Color.A), Byte(g.Color.R), Byte(g.Color.G), Byte(g.Color.B)),
+            new Point(0.5 - dx, 0.5 - dy), new Point(0.5 + dx, 0.5 + dy));
+        brush.Freeze();
+        return brush;
     }
 
     private static FrameworkElement Shape(SlideElement e)
