@@ -57,8 +57,9 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   shows in a look. They're written with every field the Mac needs, so either computer runs what the other made.
 - Windows imports songs and pictures (*Import…*, *Pictures folder…*): ProPresenter 7 and 6 files (groups and their
   colours, arrangements, notes, placed text boxes with their style, chords and media found beside the library),
-  plain lyrics and SongSelect text, ChordPro (chords kept for the stage), OpenLyrics with its verse order, and a
-  folder of pictures as one slide each in name order. A file it can't read says why.
+  plain lyrics and SongSelect text, ChordPro (chords kept for the stage), OpenLyrics with its verse order, Keynote
+  files (words and presenter notes, without Keynote), PDFs as one picture a page, and a folder of pictures as one
+  slide each in name order. A file it can't read says why.
 - Windows shows cameras and NDI sources on the media layer, as the Mac does (*Add camera…*, *Add NDI…*), stored the
   Mac's way so a service made on either computer shows the same feed; a camera from a Mac library opens this PC's
   camera when its id isn't here. A screen's output can be NDI, with or without transparency, sent as "Jesus Nations

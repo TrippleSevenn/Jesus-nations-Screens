@@ -360,15 +360,15 @@ public partial class MainWindow : Window, IToolHost
         LibraryList.SelectedItem = LibraryList.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag is Guid g && g == p.Id);
     }
 
-    private void Import_Click(object sender, RoutedEventArgs e)
+    private async void Import_Click(object sender, RoutedEventArgs e)
     {
         var songs = string.Join(";", TextImport.Extensions.Select(x => "*" + x));
         var pictures = string.Join(";", ImageImport.Extensions.Select(x => "*" + x));
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Import songs or pictures",
+            Title = "Import songs, pictures or PDFs",
             Multiselect = true,
-            Filter = $"Songs and pictures|{songs};{pictures}|Songs|{songs}|Pictures (one slide each)|{pictures}|All files|*.*",
+            Filter = $"Songs, pictures and PDFs|{songs};{pictures};*.pdf|Songs|{songs}|Pictures (one slide each)|{pictures}|PDF (one slide a page)|*.pdf|All files|*.*",
         };
         if (dialog.ShowDialog(this) != true) return;
         var files = dialog.FileNames;
@@ -377,7 +377,12 @@ public partial class MainWindow : Window, IToolHost
         var problems = new List<string>();
         foreach (var f in files.Where(f => !ImageImport.IsImage(f)))
         {
-            try { made.Add(TextImport.Any(f)); }
+            try
+            {
+                if (System.IO.Path.GetExtension(f).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+                    made.Add(await PdfImport.Deck(f, Lib.MediaDir, PixelSize));
+                else made.Add(TextImport.Any(f));
+            }
             catch (ImportException ex) { problems.Add(ex.Message); }
             catch (Exception ex) { problems.Add($"{System.IO.Path.GetFileName(f)}: {ex.Message}"); }
         }

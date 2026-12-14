@@ -11,7 +11,7 @@ namespace JesusNations.Screens.Core;
 public static class TextImport
 {
     public static readonly string[] Extensions =
-        { ".txt", ".text", ".lyrics", ".cho", ".chordpro", ".chopro", ".crd", ".pro7chordpro", ".xml", ".openlyrics", ".pro", ".pro6" };
+        { ".txt", ".text", ".lyrics", ".cho", ".chordpro", ".chopro", ".crd", ".pro7chordpro", ".xml", ".openlyrics", ".pro", ".pro6", ".key" };
 
     /// Picks the importer by extension, then by a look at the contents.
     public static Presentation Any(string path)
@@ -19,10 +19,10 @@ public static class TextImport
         var ext = Path.GetExtension(path).ToLowerInvariant();
         var title = Path.GetFileNameWithoutExtension(path);
         var file = Path.GetFileName(path);
+        if (ext == ".key") return KeynoteImport.FromFile(path);
         if (ext == ".pro") return ProPresenterImport.FromPro(Read(path), title, path);
         if (ext == ".pro6") return ProPresenterImport.FromPro6(ReadText(path), title, path);
         if (ext is ".pro5" or ".pro4") throw new ImportException($"{file} is a ProPresenter 5 or older file, which this app can't read.");
-        if (ext == ".key") throw new ImportException($"{file} is a Keynote file: import it on a Mac.");
         var text = ReadText(path);
         switch (ext)
         {
