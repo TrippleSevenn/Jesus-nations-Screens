@@ -27,6 +27,11 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   looks (each screen's layers and theme, and the stage layout), and fills live words in slides and overlays
   ({time}, {date}, {day}, {timer:Name}) each second. The connector takes `macro`, `overlay`, `message`, `look`,
   `pause media` and `resume media`, and `get_now` and `get_show` report them, as on the Mac.
+- Windows changes slides and media with the Mac's transitions (dissolve, dip to black, push, slide over, wipe and
+  zoom, each with its direction and time), picked as the Mac picks them: a screen's own, else the slide's, the
+  presentation's, then the show's; media fades out when cleared. Slides with a time on them move on by themselves,
+  so announcement loops run. Text with letter spacing is drawn with it, and stage screens show a song's chord chart
+  above the words, in the key the band plays in or as Nashville numbers, with the key beside the section name.
 
 ### Changed
 - Forked from Churchfront Screens 0.2.0 as Jesus Nations Screens: new name, bundle identifier

@@ -252,6 +252,10 @@ public sealed class Slide
     /// What runs when the slide goes live (start a timer, a stage message, a macro ...).
     public IReadOnlyList<LiveAction> Actions => LiveAction.List(Json["actions"]);
     public double? AutoAdvance => Json.Num("autoAdvance");
+    /// How the slide's words come in; null is the presentation's.
+    public Transition? Transition => Core.Transition.From(Json["transition"]);
+    /// How the media this slide fires comes in; null is the presentation's.
+    public Transition? MediaTransition => Core.Transition.From(Json["mediaTransition"]);
     public Rgba? Background => Rgba.From(Json["background"]);
     public string? Chords => Json.Str("chords");
 
@@ -338,6 +342,9 @@ public sealed class Presentation
     public Guid? ArrangementId { get => Json.Id("arrangementID"); }
     public Guid? ThemeId => Json.Id("themeID");
     public bool Loops => Json.Bool("loops", false);
+    /// How this presentation's slides and the media they fire come in; null is the show's.
+    public Transition? SlideTransition => Transition.From(Json["slideTransition"]);
+    public Transition? MediaTransition => Transition.From(Json["mediaTransition"]);
     public string? Key => Json.Str("key");
 
     public IReadOnlyList<(Guid Id, string Name, IReadOnlyList<Guid> GroupIds)> Arrangements =>
@@ -478,6 +485,10 @@ public sealed class ScreenConfig
     public int Height => (int)Json.Num("height", 1080);
     /// A stage screen's layout (show.json "stageLayouts"); null uses the first.
     public Guid? StageLayoutId => Json.Id("stageLayoutID");
+    /// This screen's own words transition, which wins over the show's, presentation's and slide's; null follows them.
+    public Transition? SlideTransition => Transition.From(Json["slideTransition"]);
+    /// This screen's own media transition; null follows the show, presentation and slide.
+    public Transition? MediaTransition => Transition.From(Json["mediaTransition"]);
 
     /// The Mac's output for it, in words: "Display DELL U2720Q", "NDI Stage", "None".
     public string MacOutput
@@ -525,7 +536,16 @@ public sealed class ShowConfig
     public Guid? TypeThemeId(PresentationKind kind) =>
         Json["typeThemes"] is JsonObject m && Guid.TryParse(m.Str(kind.ToString().ToLowerInvariant()), out var g) ? g : null;
 
-    /// The slide and media transition times, in seconds (the Mac app's dissolves).
-    public double SlideFade => Json.Obj("slideTransition") is { } t ? (t.Str("kind") == "cut" ? 0 : t.Num("duration", 0.4)) : Json.Num("transition", 0.4);
-    public double MediaFade => Json.Obj("mediaTransition") is { } t ? (t.Str("kind") == "cut" ? 0 : t.Num("duration", 0.6)) : Math.Max(Json.Num("transition", 0.4), 0.6);
+    /// How the slide layer (the words) and the media layer change, unless a presentation or slide sets its own.
+    public Transition SlideTransition => Transition.From(Json["slideTransition"]) ?? new Transition(TransitionKind.Dissolve, Json.Num("transition", 0.4));
+    public Transition MediaTransition => Transition.From(Json["mediaTransition"]) ?? new Transition(TransitionKind.Dissolve, Math.Max(Json.Num("transition", 0.4), 0.6));
+    /// Clearing media always fades it out: a dissolve, as long as the media transition, at least half a second.
+    public Transition ClearFade
+    {
+        get
+        {
+            var t = MediaTransition;
+            return new Transition(TransitionKind.Dissolve, Math.Max(0.5, t.Kind == TransitionKind.Cut ? 0.6 : t.Seconds));
+        }
+    }
 }

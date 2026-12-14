@@ -7,8 +7,9 @@ using JesusNations.Screens.Core;
 
 namespace JesusNations.Screens.Windows;
 
-/// What one audience screen shows, as its screen's look allows: the media layer, then the slide layer, each dissolving
-/// to its next state over the show's transition time, then any overlays and the message. The media layer is only rebuilt
+/// What one audience screen shows, as its screen's look allows: the media layer, then the slide layer, each changing to
+/// its next state with the transition the Mac would use (the screen's own, else the slide's, presentation's or show's),
+/// then any overlays and the message. The media layer is only rebuilt
 /// when the media changes, so a looping background keeps playing from slide to slide.
 public sealed class AudienceView : Grid
 {
@@ -17,8 +18,8 @@ public sealed class AudienceView : Grid
     private readonly SlideRenderer renderer;
     private readonly bool playsVideo;
     private readonly Guid? screenId;
-    private readonly Grid mediaLayer = new();
-    private readonly Grid slideLayer = new();
+    private readonly TransitionLayer mediaLayer = new(opaque: true, onRemoved: StopVideo);
+    private readonly TransitionLayer slideLayer = new(opaque: false);
     private readonly Grid propsLayer = new();
     private readonly Grid messageLayer = new();
     private readonly DispatcherTimer tick = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -51,6 +52,8 @@ public sealed class AudienceView : Grid
         Update(animate: false);
     }
 
+    private ScreenConfig? Screen => screenId is { } id ? lib.Show.Screens.FirstOrDefault(s => s.Id == id) : null;
+
     private ScreenLook Look
     {
         get
@@ -76,7 +79,7 @@ public sealed class AudienceView : Grid
             // Straight onto the screen, cropped to fill it whatever its shape.
             FrameworkElement? next = media is null ? null
                 : new Border { Background = Brushes.Black, Child = renderer.Media(media, live: playsVideo, muted: !playsVideo) };
-            Swap(mediaLayer, next, animate ? lib.Show.MediaFade : 0);
+            mediaLayer.Show(next, animate ? Screen?.MediaTransition ?? live.MediaTransitionNow : Transition.Cut);
         }
         if (live.MediaPaused != paused)
         {
@@ -96,7 +99,7 @@ public sealed class AudienceView : Grid
             slideKey = sKey;
             FrameworkElement? shown = slide is null ? null
                 : SlideRenderer.Fit(renderer.SlideCanvas(slide, theme, drawThemeBackground: media is null, live: playsVideo), Brushes.Transparent);
-            Swap(slideLayer, shown, animate ? lib.Show.SlideFade : 0);
+            slideLayer.Show(shown, animate ? Screen?.SlideTransition ?? live.SlideTransitionNow : Transition.Cut);
         }
 
         // Overlays, each on its own, fading in and out.
@@ -107,13 +110,13 @@ public sealed class AudienceView : Grid
             propsKey = pKey;
             var shownIds = propsLayer.Children.OfType<FrameworkElement>().Where(c => c.Opacity > 0 || c.HasAnimatedProperties).Select(c => c.Tag).OfType<Guid>().ToHashSet();
             foreach (var c in propsLayer.Children.OfType<FrameworkElement>().ToList())
-                if (c.Tag is Guid id && props.All(p => p.Id != id)) FadeOut(propsLayer, c, animate ? lib.Show.SlideFade : 0);
+                if (c.Tag is Guid id && props.All(p => p.Id != id)) FadeOut(propsLayer, c, animate ? lib.Show.SlideTransition.Seconds : 0);
             foreach (var p in props.Where(p => !shownIds.Contains(p.Id)))
             {
                 var canvas = renderer.PropCanvas(p, lib.DefaultTheme, playsVideo);
                 var e = SlideRenderer.Fit(canvas, Brushes.Transparent);
                 e.Tag = p.Id;
-                FadeIn(propsLayer, e, animate ? lib.Show.SlideFade : 0);
+                FadeIn(propsLayer, e, animate ? lib.Show.SlideTransition.Seconds : 0);
             }
         }
 
@@ -126,7 +129,7 @@ public sealed class AudienceView : Grid
             messageKey = mKey;
             FrameworkElement? bar = message is null || def is null ? null
                 : SlideRenderer.Fit(renderer.MessageCanvas(def, message.Text), Brushes.Transparent);
-            Swap(messageLayer, bar, animate ? lib.Show.SlideFade : 0);
+            Swap(messageLayer, bar, animate ? lib.Show.SlideTransition.Seconds : 0);
         }
     }
 
@@ -293,6 +296,13 @@ public sealed class StageView : Grid
                     box.Child = message.Length == 0 ? null : MessageBox(item, message);
                     break;
                 default:
+                    if (item.ChordChart(live) is { } chart)
+                    {
+                        var chartKey = "chords|" + chart;
+                        if (box.Child is FrameworkElement { Tag: string had } && had == chartKey) continue;
+                        box.Child = ChordWords(item, chart, chartKey);
+                        break;
+                    }
                     var text = item.Text(live, now);
                     if (text is null) { box.Child = null; continue; }
                     if (box.Child is FrameworkElement { Tag: string shown } && shown == text) continue;
@@ -384,6 +394,58 @@ public sealed class StageView : Grid
             StretchDirection = StretchDirection.DownOnly,
             Margin = new Thickness(pad),
             HorizontalAlignment = item.ShownHAlign switch { HAlign.Center => HorizontalAlignment.Center, HAlign.Trailing => HorizontalAlignment.Right, _ => HorizontalAlignment.Left },
+            VerticalAlignment = item.ShownVAlign switch { VAlign.Middle => VerticalAlignment.Center, VAlign.Bottom => VerticalAlignment.Bottom, _ => VerticalAlignment.Top },
+        };
+    }
+
+    /// Lyrics with each chord set above the syllable it lands on, the whole block shrunk to fit its box.
+    private static FrameworkElement ChordWords(StageItem item, string chart, string key)
+    {
+        var pad = Math.Max(0, item.Padding);
+        var family = new FontFamily($"{item.FontFamily}, Segoe UI");
+        var chordBrush = SlideRenderer.Brush(item.ChordColor ?? new Rgba(0.792, 0.906, 0.976));
+        var wordsBrush = SlideRenderer.Brush(item.Color);
+        var chordSize = Math.Max(1, item.Size * item.ChordScale);
+        var align = item.ShownHAlign switch { HAlign.Center => HorizontalAlignment.Center, HAlign.Trailing => HorizontalAlignment.Right, _ => HorizontalAlignment.Left };
+        var block = new StackPanel();
+        var lines = chart.Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = align, Margin = new Thickness(0, i == 0 ? 0 : item.Size * 0.18, 0, 0) };
+            foreach (var seg in Chords.Segments(lines[i]))
+            {
+                var cell = new StackPanel();
+                var chord = new TextBlock { FontFamily = family, FontWeight = FontWeights.Heavy, FontSize = chordSize, Foreground = chordBrush };
+                if (seg.Chord is { Length: > 0 } c)
+                {
+                    var (root, ext, bass) = Chords.Display(c);
+                    chord.Inlines.Add(new System.Windows.Documents.Run(root));
+                    if (ext.Length > 0)
+                        chord.Inlines.Add(new System.Windows.Documents.Run(ext) { FontSize = chordSize * 0.68, BaselineAlignment = BaselineAlignment.Superscript });
+                    chord.Inlines.Add(new System.Windows.Documents.Run(bass + " "));
+                }
+                else chord.Text = " ";
+                cell.Children.Add(chord);
+                cell.Children.Add(new TextBlock
+                {
+                    Text = seg.Text.Length == 0 ? " " : seg.Text,
+                    FontFamily = family,
+                    FontWeight = FontWeight.FromOpenTypeWeight(Math.Clamp(item.ShownWeight, 1, 999)),
+                    FontSize = Math.Max(1, item.Size),
+                    Foreground = wordsBrush,
+                });
+                row.Children.Add(cell);
+            }
+            block.Children.Add(row);
+        }
+        return new Viewbox
+        {
+            Tag = key,
+            Child = block,
+            Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.DownOnly,
+            Margin = new Thickness(pad),
+            HorizontalAlignment = align,
             VerticalAlignment = item.ShownVAlign switch { VAlign.Middle => VerticalAlignment.Center, VAlign.Bottom => VerticalAlignment.Bottom, _ => VerticalAlignment.Top },
         };
     }

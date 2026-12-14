@@ -37,6 +37,18 @@ public sealed class Live
     /// The media that shows on the media layer.
     public MediaRef? ShownMedia => Media ?? (Logo ? lib.Show.Logo : null);
 
+    /// How the words and the media change on the screens right now, as the Mac picks them: the slide's own, else its
+    /// presentation's, else the show's; changes that don't come from a slide use the show's (or the live
+    /// presentation's, for the words); clearing media always fades. A screen's own transition wins over these.
+    public Transition SlideTransitionNow { get; private set; } = new(TransitionKind.Dissolve, 0.4);
+    public Transition MediaTransitionNow { get; private set; } = new(TransitionKind.Dissolve, 0.6);
+
+    private void FromShow()
+    {
+        MediaTransitionNow = lib.Show.MediaTransition;
+        SlideTransitionNow = Presentation?.SlideTransition ?? lib.Show.SlideTransition;
+    }
+
     public PlaySlide? Next
     {
         get
@@ -67,13 +79,31 @@ public sealed class Live
         if (index < 0 || index >= order.Count) return;
         Index = index;
         var s = order[index].Slide;
+        MediaTransitionNow = s.MediaTransition ?? p.MediaTransition ?? lib.Show.MediaTransition;
+        SlideTransitionNow = s.Transition ?? p.SlideTransition ?? lib.Show.SlideTransition;
         Slide = s;
         Theme = lib.ThemeFor(p);
         if (s.Media is { Kind: not MediaKind.Audio } m) { Media = m; MediaPaused = false; }
         Revision++;
         Changed?.Invoke();
+        ScheduleAdvance(s);
         if (s.Actions.Count > 0) Run(s.Actions);
     }
+
+    private int advanceGeneration;
+
+    /// A slide with a time on it moves on by itself: Next after that many seconds (at least half a second), unless
+    /// another slide went up or the slide was cleared first. An announcement loop goes round this way.
+    private async void ScheduleAdvance(Slide s)
+    {
+        var gen = ++advanceGeneration;
+        if (s.AutoAdvance is not { } secs) return;
+        try { await Delay(Math.Max(0.5, secs)); }
+        catch (OperationCanceledException) { return; }
+        if (gen == advanceGeneration && Slide is not null) GoNext();
+    }
+
+    private void StopAdvance() => advanceGeneration++;
 
     /// A playlist item: a presentation's first slide, or media on the media layer.
     public void FireItem(Playlist pl, int item)
@@ -102,9 +132,10 @@ public sealed class Live
         }
     }
 
-    public void PlayMedia(MediaRef m)
+    public void PlayMedia(MediaRef m, Transition? transition = null)
     {
         if (m.Kind == MediaKind.Audio) return;   // audio has its own deck; not on the screens
+        MediaTransitionNow = transition ?? lib.Show.MediaTransition;
         Media = m;
         MediaPaused = false;
         Revision++;
@@ -220,6 +251,7 @@ public sealed class Live
     public bool Perform(LiveAction a)
     {
         var v = a.Values;
+        FromShow();
         switch (a.Case)
         {
             case "next": GoNext(); return true;
@@ -451,12 +483,15 @@ public sealed class Live
 
     // MARK: Clearing
 
-    public void ClearSlide() { Slide = null; Revision++; Changed?.Invoke(); }
-    public void ClearMedia() { Media = null; Logo = false; Revision++; Changed?.Invoke(); }
+    public void ClearSlide() { StopAdvance(); SlideTransitionNow = Presentation?.SlideTransition ?? lib.Show.SlideTransition; Slide = null; Revision++; Changed?.Invoke(); }
+    public void ClearMedia() { MediaTransitionNow = lib.Show.ClearFade; Media = null; Logo = false; Revision++; Changed?.Invoke(); }
 
     public void ClearAll()
     {
         runGeneration++;
+        StopAdvance();
+        SlideTransitionNow = Presentation?.SlideTransition ?? lib.Show.SlideTransition;
+        MediaTransitionNow = lib.Show.ClearFade;
         Slide = null;
         Media = null;
         Logo = false;
@@ -470,6 +505,9 @@ public sealed class Live
     public void ClearToLogo()
     {
         runGeneration++;
+        StopAdvance();
+        SlideTransitionNow = Presentation?.SlideTransition ?? lib.Show.SlideTransition;
+        MediaTransitionNow = lib.Show.ClearFade;
         Slide = null;
         Media = null;
         Logo = lib.Show.Logo is not null;

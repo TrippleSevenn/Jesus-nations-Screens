@@ -93,7 +93,7 @@ public class StageTests
         live.Fire(hymn, 0);
         var order = live.Order;
         Assert.Equal(order[0].Slide.PlainText, current.Text(live, at));
-        Assert.Equal("NOW: " + order[0].Group.Name.ToUpper(CultureInfo.CurrentCulture), group.Text(live, at));
+        Assert.Equal("NOW: " + order[0].Group.Name.ToUpper(CultureInfo.CurrentCulture) + "  ·  KEY A", group.Text(live, at));   // the slide has a chord chart: the key the band plays in follows
 
         // The last slide of a group: the next group is named; on the last slide of all, nothing.
         var last = order.Count - 1;

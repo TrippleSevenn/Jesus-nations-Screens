@@ -26,6 +26,12 @@ public sealed class StageItem
     public Rgba Color => Rgba.From(Json["color"]) ?? Rgba.White;
     public Guid? TimerId => Json.Id("timerID");
     public bool ShowChords => Json.Bool("showChords", true);
+    /// Nashville numbers in place of chord letters.
+    public bool Numbers => Json.Bool("numbers", false);
+    /// The chords' own colour; null is the usual light blue.
+    public Rgba? ChordColor => Rgba.From(Json["chordColor"]);
+    /// Chord size against the words.
+    public double ChordScale => Json.Num("chordScale", 0.7);
     public string? Font => Json.Str("font");
     public int? Weight => Json.Num("weight") is { } w ? (int)w : null;
     public HAlign? HAlign => Json.Str("hAlign") switch { "leading" => Core.HAlign.Leading, "center" => Core.HAlign.Center, "trailing" => Core.HAlign.Trailing, _ => null };
@@ -76,11 +82,23 @@ public sealed class StageItem
         return s is not null && Uppercase && Kind != StageItemKind.Timer ? s.ToUpper(CultureInfo.CurrentCulture) : s;
     }
 
+    /// The current or next slide's chord chart, moved to the key the band plays in (or as numbers), when the item shows
+    /// chords and the slide has a chart; null otherwise, and the item shows the words alone.
+    public string? ChordChart(Live live)
+    {
+        if (!ShowChords || Kind is not (StageItemKind.CurrentText or StageItemKind.NextText)) return null;
+        var cur = live.Slide is not null && live.Index >= 0 && live.Index < live.Order.Count ? live.Order[live.Index] : null;
+        var slide = Kind == StageItemKind.CurrentText ? cur?.Slide ?? live.Slide : live.Next?.Slide;
+        if (slide?.Chords is not { } chords || chords.Trim().Length == 0) return null;
+        var shown = Chords.ForStage(live.Presentation, chords, Numbers);
+        return Uppercase ? shown.ToUpper(CultureInfo.CurrentCulture) : shown;
+    }
+
     /// The song's key rides with the section when the slide has a chord chart.
     private string GroupKey(Live live, PlaySlide? cur)
     {
         if (!ShowKey || cur?.Slide.Chords is null || live.Presentation is not { } p) return "";
-        var key = p.Json.Str("playKey") ?? p.Json.Str("chartKey");
+        var key = Chords.PlayKey(p);
         return key is null ? "" : "  ·  Key " + key;
     }
 

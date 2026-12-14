@@ -26,10 +26,10 @@ app, so a church can run the screens from either, or share one library between a
 
 ## Not yet on Windows
 
-These are in the Mac app and still to come here: on stage screens, chords, video countdown, playback sync and
-other screens' output (the rest of a Mac stage layout shows); making and editing timers, macros, overlays, messages
-and looks (the Mac's run here); macro and slide steps for music, MIDI, network sends and canvases; letter spacing and
-word builds, transitions other than dissolve, audio playlists, MIDI, network control and the web remote, NDI and
+These are in the Mac app and still to come here: on stage screens, video countdown, playback sync and other
+screens' output (the rest of a Mac stage layout shows); making and editing timers, macros, overlays, messages and
+looks (the Mac's run here); macro and slide steps for music, MIDI, network sends and canvases; word builds, audio
+playlists, MIDI, network control and the web remote, NDI and
 DeckLink outputs, cameras, playback sync, and importing from other apps. Slides that use them still show; the parts the Windows app doesn't
 draw are left out, and saving never removes them from the library.
 

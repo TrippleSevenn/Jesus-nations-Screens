@@ -59,7 +59,7 @@ public class LibraryTests
 
         Assert.Equal("Lyrics", lib.DefaultTheme.Name);
         Assert.Equal(96, lib.DefaultTheme.Text.Size);
-        Assert.Equal(0.4, lib.Show.SlideFade, 3);
+        Assert.Equal(0.4, lib.Show.SlideTransition.Seconds, 3);
     }
 
     [Fact]

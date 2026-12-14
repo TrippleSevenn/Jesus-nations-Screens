@@ -8,7 +8,9 @@ public class LiveTests
     static (Library, Live, Playlist) Open(TempLibrary t)
     {
         var lib = Library.Open(t.Root);
-        return (lib, new Live(lib), lib.Show.Playlists[0]);
+        // Slides with a time on them (the notices) wait for the test, not the clock: they never move on by themselves.
+        var live = new Live(lib) { Delay = _ => Task.FromCanceled(new CancellationToken(true)) };
+        return (lib, live, lib.Show.Playlists[0]);
     }
 
     [Fact]

@@ -44,6 +44,7 @@
           "actions" : [
 
           ],
+          "chords" : "[G]First line of [D\/F#]verse\n[Em7]Second line of [Cadd9]verse",
           "elements" : [
             {
               "box" : {
@@ -125,6 +126,7 @@
     }
   ],
   "id" : "BBBBBBBB-0000-4000-8000-000000000001",
+  "key" : "G",
   "kind" : "song",
   "loops" : false,
   "modified" : "2026-11-30T18:00:00Z",
@@ -132,6 +134,7 @@
   "otherTimings" : {
 
   },
+  "playKey" : "A",
   "timeline" : [
 
   ],

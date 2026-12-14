@@ -97,8 +97,14 @@ public sealed class SlideRenderer
         var box = e.Box;
         var words = style.Cased(text ?? e.Text);
 
-        TextBlock Words(Brush brush)
+        FrameworkElement Words(Brush brush)
         {
+            var alignment = style.HAlign switch { HAlign.Leading => TextAlignment.Left, HAlign.Trailing => TextAlignment.Right, _ => TextAlignment.Center };
+            if (style.Tracking != 0)
+                return new TrackedText(words,
+                    new Typeface(new FontFamily($"{style.Font}, Segoe UI"), style.Italic ? FontStyles.Italic : FontStyles.Normal,
+                        FontWeight.FromOpenTypeWeight(Math.Clamp(style.Weight, 1, 999)), FontStretches.Normal),
+                    Math.Max(1, style.Size), style.Tracking, Math.Max(1, style.Size * 1.18 + style.LineSpacing), Math.Max(1, box.W), alignment, brush);
             var t = new TextBlock
             {
                 Text = words,
@@ -109,7 +115,7 @@ public sealed class SlideRenderer
                 FontStyle = style.Italic ? FontStyles.Italic : FontStyles.Normal,
                 FontSize = Math.Max(1, style.Size),
                 Foreground = brush,
-                TextAlignment = style.HAlign switch { HAlign.Leading => TextAlignment.Left, HAlign.Trailing => TextAlignment.Right, _ => TextAlignment.Center },
+                TextAlignment = alignment,
                 LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
                 LineHeight = Math.Max(1, style.Size * 1.18 + style.LineSpacing),
             };
@@ -164,8 +170,19 @@ public sealed class SlideRenderer
         if (style.LineBox is { } lb)
         {
             // Each line's box: the words' runs, unseen, on the box colour, which WPF paints line by line.
-            var boxes = Words(Brushes.Transparent);
-            boxes.Text = "";
+            var boxes = new TextBlock
+            {
+                Width = Math.Max(1, box.W),
+                TextWrapping = TextWrapping.Wrap,
+                FontFamily = new FontFamily($"{style.Font}, Segoe UI"),
+                FontWeight = FontWeight.FromOpenTypeWeight(Math.Clamp(style.Weight, 1, 999)),
+                FontStyle = style.Italic ? FontStyles.Italic : FontStyles.Normal,
+                FontSize = Math.Max(1, style.Size),
+                Foreground = Brushes.Transparent,
+                TextAlignment = style.HAlign switch { HAlign.Leading => TextAlignment.Left, HAlign.Trailing => TextAlignment.Right, _ => TextAlignment.Center },
+                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                LineHeight = Math.Max(1, style.Size * 1.18 + style.LineSpacing),
+            };
             var pad = new string('\u2009', Math.Max(0, (int)Math.Round(lb.Padding / Math.Max(1, style.Size * 0.2))));
             var lines = words.Split('\n');
             for (var i = 0; i < lines.Length; i++)
@@ -352,5 +369,68 @@ public sealed class TickingText : ContentControl
     {
         if (root is TickingText t) { t.Tick(); return; }
         foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>()) TickAll(child);
+    }
+}
+
+/// Words drawn letter by letter with extra space between the letters (a style's letter spacing, which a TextBlock
+/// can't do), wrapped to the box and aligned as a TextBlock would be.
+public sealed class TrackedText : FrameworkElement
+{
+    private readonly string text;
+    private readonly Typeface typeface;
+    private readonly double size;
+    private readonly double tracking;
+    private readonly double lineHeight;
+    private readonly double boxWidth;
+    private readonly TextAlignment alignment;
+    private readonly Brush brush;
+    private readonly Dictionary<char, FormattedText> letters = new();
+    private IReadOnlyList<string> lines = Array.Empty<string>();
+
+    public TrackedText(string text, Typeface typeface, double size, double tracking, double lineHeight, double boxWidth, TextAlignment alignment, Brush brush)
+    {
+        this.text = text;
+        this.typeface = typeface;
+        this.size = size;
+        this.tracking = tracking;
+        this.lineHeight = lineHeight;
+        this.boxWidth = boxWidth;
+        this.alignment = alignment;
+        this.brush = brush;
+    }
+
+    private FormattedText Letter(char c)
+    {
+        if (letters.TryGetValue(c, out var f)) return f;
+        f = new FormattedText(c.ToString(), System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            typeface, size, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        letters[c] = f;
+        return f;
+    }
+
+    /// Letters plus the spacing between them (none after the last, so centred words stay centred).
+    private double RunWidth(string s) => s.Length == 0 ? 0 : s.Sum(c => Letter(c).WidthIncludingTrailingWhitespace) + tracking * (s.Length - 1);
+
+    protected override Size MeasureOverride(Size available)
+    {
+        lines = TextLayout.Wrap(text, boxWidth, RunWidth);
+        return new Size(boxWidth, lines.Count * lineHeight);
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = lines[i];
+            var w = RunWidth(line);
+            var x = alignment switch { TextAlignment.Left => 0, TextAlignment.Right => boxWidth - w, _ => (boxWidth - w) / 2 };
+            var top = i * lineHeight + (lineHeight - size * 1.18) / 2;
+            foreach (var c in line)
+            {
+                var f = Letter(c);
+                dc.DrawText(f, new Point(x, top));
+                x += f.WidthIncludingTrailingWhitespace + tracking;
+            }
+        }
     }
 }
