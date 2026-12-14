@@ -43,6 +43,10 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   Controls tab has the playlists, what's playing and its progress, Pause, Next track and Stop; Clear all fades the
   music out. The connector takes `music <playlist>|next|stop`, `stop music` and `next track`.
 - Windows stage screens show the video countdown: the time left in the video on the media layer.
+- Windows takes network control as the Mac does, each port off until turned on under *Network…*: text commands over
+  TCP (with OK or ERR replies) and UDP, OSC, RossTalk GPI and CC, the library's mappings, and the web remote and its
+  JSON API. Only the PC itself can use them unless other computers are let in (all, or a list), and the remote asks
+  other computers for its password, refuses requests from other websites, and locks out repeated wrong guesses.
 
 - Releases: a Release workflow (a version tag, or Run workflow) builds the Mac app and Windows installers and zips
   for x64 and Arm64, signs and notarizes the Mac app and signs the Windows files when the signing secrets are set,
@@ -61,10 +65,6 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
 ### Fixed
 - Windows: a number set by the app itself (not read from a file) was read back as zero.
 - Windows: the item on screen keeps its place when its playlist is reordered or edited, so Next carries on from it.
-- Windows takes network control as the Mac does, each port off until turned on under *Network…*: text commands over
-  TCP (with OK or ERR replies) and UDP, OSC, RossTalk GPI and CC, the library's mappings, and the web remote and its
-  JSON API. Only the PC itself can use them unless other computers are let in (all, or a list), and the remote asks
-  other computers for its password, refuses requests from other websites, and locks out repeated wrong guesses.
 
 ## 0.2.0 - 2026-12-01
 
