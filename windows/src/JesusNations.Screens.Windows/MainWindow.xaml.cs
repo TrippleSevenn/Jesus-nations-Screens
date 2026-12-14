@@ -268,6 +268,13 @@ public partial class MainWindow : Window, IToolHost
         menu.IsOpen = true;
     }
 
+    private void PlanningCenter_Click(object sender, RoutedEventArgs e)
+    {
+        var w = new PlanningCenterWindow(Lib) { Owner = this };
+        w.ShowDialog();
+        if (w.Made is { } pl) RefreshPlaylists(pl.Id);
+    }
+
     /// Lists the NDI sources on the network (waiting a moment for them to answer); the one picked goes into the
     /// service, stored as the Mac stores it ("ndi:<source name>").
     private async void AddNdi_Click(object sender, RoutedEventArgs e)

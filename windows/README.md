@@ -35,7 +35,7 @@ NDI needs the free NDI Runtime from ndi.video (it also comes with NDI Tools).
 These are in the Mac app and still to come here: on stage screens, playback sync and other
 screens' output (the rest of a Mac stage layout shows); designing overlays, messages and stage layouts (made on the
 Mac, they show here; their words change here); macro and slide steps for canvases; Blackmagic (DeckLink) outputs,
-which need Blackmagic's SDK built in; app windows as media; and importing from Planning Center. Slides that use them still show; the parts the Windows app doesn't
+which need Blackmagic's SDK built in; and app windows as media. Slides that use them still show; the parts the Windows app doesn't
 draw are left out, and saving never removes them from the library.
 
 ## Claude

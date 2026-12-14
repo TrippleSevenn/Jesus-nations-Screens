@@ -54,6 +54,7 @@
             <WrapPanel DockPanel.Dock="Bottom" Margin="6">
               <Button Content="Add media…" Click="AddMedia_Click" />
               <Button Content="Add camera…" Click="AddCamera_Click" />
+              <Button Content="Planning Center…" Click="PlanningCenter_Click" ToolTip="Make a service from a Planning Center plan" />
               <Button Content="Add NDI…" Click="AddNdi_Click" ToolTip="A video source from another computer or app on the network (needs the free NDI Runtime)" />
               <Button Content="↑" Click="MoveUp_Click" ToolTip="Move up" />
               <Button Content="↓" Click="MoveDown_Click" ToolTip="Move down" />
