@@ -555,6 +555,8 @@ public sealed class ShowConfig
     public IReadOnlyList<Theme> Themes => Json.Arr("themes").Objects().Select(o => new Theme(o)).ToList();
     public IReadOnlyList<Playlist> Playlists => Json.Arr("playlists").Objects().Select(o => new Playlist(o)).ToList();
     public IReadOnlyList<ScreenConfig> Screens => Json.Arr("screens").Objects().Select(o => new ScreenConfig(o)).ToList();
+    /// How other apps and computers may control the screens (made when first changed).
+    public ControlSettings Control => new(Json["control"] as JsonObject ?? (JsonObject)(Json["control"] = new JsonObject()));
     public IReadOnlyList<AudioPlaylist> AudioPlaylists => Json.Arr("audioPlaylists").Objects().Select(o => new AudioPlaylist(o)).ToList();
     public AudioPlaylist? AudioPlaylist(Guid? id) => AudioPlaylists.FirstOrDefault(p => p.Id == id);
     public IReadOnlyList<MediaRef> MediaBin => Json.Arr("media").Objects().Select(MediaRef.From).OfType<MediaRef>().ToList();

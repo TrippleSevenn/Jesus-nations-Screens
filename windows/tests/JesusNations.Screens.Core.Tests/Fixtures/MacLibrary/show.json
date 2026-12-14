@@ -66,6 +66,50 @@
       ]
     }
   ],
+  "mappings" : [
+    {
+      "action" : {
+        "clearAll" : {
+
+        }
+      },
+      "enabled" : true,
+      "id" : "CCCCCCCC-0000-4000-8000-000000000001",
+      "trigger" : {
+        "text" : {
+          "_0" : "Big Red Button"
+        }
+      }
+    },
+    {
+      "action" : {
+        "next" : {
+
+        }
+      },
+      "enabled" : true,
+      "id" : "CCCCCCCC-0000-4000-8000-000000000002",
+      "trigger" : {
+        "rossGPI" : {
+          "_0" : 4
+        }
+      }
+    },
+    {
+      "action" : {
+        "clearAll" : {
+
+        }
+      },
+      "enabled" : false,
+      "id" : "CCCCCCCC-0000-4000-8000-000000000003",
+      "trigger" : {
+        "osc" : {
+          "_0" : "\/off\/switch"
+        }
+      }
+    }
+  ],
   "mediaTransition" : {
     "duration" : 0.59999999999999998,
     "kind" : "dissolve"

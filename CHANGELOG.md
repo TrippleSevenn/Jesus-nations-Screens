@@ -61,6 +61,10 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
 ### Fixed
 - Windows: a number set by the app itself (not read from a file) was read back as zero.
 - Windows: the item on screen keeps its place when its playlist is reordered or edited, so Next carries on from it.
+- Windows takes network control as the Mac does, each port off until turned on under *Network…*: text commands over
+  TCP (with OK or ERR replies) and UDP, OSC, RossTalk GPI and CC, the library's mappings, and the web remote and its
+  JSON API. Only the PC itself can use them unless other computers are let in (all, or a list), and the remote asks
+  other computers for its password, refuses requests from other websites, and locks out repeated wrong guesses.
 
 ## 0.2.0 - 2026-12-01
 

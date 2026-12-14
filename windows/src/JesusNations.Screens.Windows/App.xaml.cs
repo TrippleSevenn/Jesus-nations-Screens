@@ -13,6 +13,7 @@ public partial class App : Application
     public static SlideRenderer Renderer { get; private set; } = null!;
     public static OutputManager Outputs { get; private set; } = null!;
     public static AssistantTools Tools { get; private set; } = null!;
+    public static ControlServices Control { get; private set; } = null!;
 
     private BridgeServer? bridge;
 
@@ -60,7 +61,12 @@ public partial class App : Application
 
         // Changes are saved a moment after they're made, and on quitting.
         saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        saveTimer.Tick += (_, _) => { if (Library.HasUnsavedChanges) Library.Save(); };
+        saveTimer.Tick += (_, _) =>
+        {
+            if (Library.HasUnsavedChanges) Library.Save();
+            // Network settings changed by Claude or another window: open and close ports to match.
+            Control?.Apply();
+        };
         saveTimer.Start();
 
         Live = new Live(Library);
@@ -86,6 +92,11 @@ public partial class App : Application
             bridge.Start();
         }
         catch (Exception ex) { Log("The Claude connector could not start: " + ex); }
+
+        // Commands from other apps and computers run on this UI thread too.
+        Control = new ControlServices(Library, Live, work => Dispatcher.Invoke(work));
+        try { Control.Apply(); }
+        catch (Exception ex) { Log("Network control could not start: " + ex); }
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -93,6 +104,7 @@ public partial class App : Application
         try
         {
             bridge?.Dispose();
+            Control?.StopAll();
             Outputs?.CloseAll();
             if (Library is not null)
             {

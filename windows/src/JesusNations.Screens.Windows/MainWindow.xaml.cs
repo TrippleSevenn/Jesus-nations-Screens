@@ -365,6 +365,12 @@ public partial class MainWindow : Window, IToolHost
         UpdateStatus();
     }
 
+    private void Network_Click(object sender, RoutedEventArgs e)
+    {
+        new NetworkWindow(App.Control) { Owner = this }.ShowDialog();
+        UpdateStatus();
+    }
+
     private void SetUpClaude_Click(object sender, RoutedEventArgs e)
     {
         var connector = System.IO.Path.Combine(AppContext.BaseDirectory, "JesusNationsScreensConnector.exe");
