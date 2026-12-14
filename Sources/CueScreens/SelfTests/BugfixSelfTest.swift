@@ -637,8 +637,14 @@ enum BugfixSelfTest {
         let still = CountingSink(every: 1), every = CountingSink(every: nil)
         a.add(still); b.add(every); a.start(); b.start()
         try? await Task.sleep(nanoseconds: 1_600_000_000)
-        a.stop(); b.stop()
-        check("236.stillSkipped", still.count >= 1 && still.count <= 4)
+        let stills = still.count
+        a.stop()
+        // At 30 frames a second the every-frame sink has about 48 by now; a busy machine (a shared CI Mac) renders
+        // slower, so it gets up to 5 seconds in all to reach 30. A sink fed only stills would never get there.
+        let deadline = Date().addingTimeInterval(3.4)
+        while every.count < 30 && Date() < deadline { try? await Task.sleep(nanoseconds: 100_000_000) }
+        b.stop()
+        check("236.stillSkipped", stills >= 1 && stills <= 4)
         check("236.everyFrame", every.count >= 30)
         check("236.noCueLightsNoShare", LightsShareOutputs.cueLightsRunning || LightsShareOutputs.shared.running.isEmpty)
     }
