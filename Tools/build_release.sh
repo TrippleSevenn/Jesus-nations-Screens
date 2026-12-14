@@ -4,7 +4,9 @@
 # Tools/release.entitlements, timestamp), notarized, stapled, zipped into
 # Release/. Set IDENTITY to your "Developer ID Application: ..." certificate
 # name and PROFILE to a notarytool keychain profile
-# (xcrun notarytool store-credentials <profile>).
+# (xcrun notarytool store-credentials <profile>). The release workflow
+# (.github/workflows/release.yml) runs this on GitHub with the certificate
+# and Apple ID kept in the repository's secrets; docs/RELEASING.md explains.
 set -eu
 cd "${0:A:h}/.."
 : ${IDENTITY:?Set IDENTITY to your Developer ID Application certificate name}
@@ -17,10 +19,12 @@ codesign --force --deep --options runtime --timestamp \
   --entitlements Tools/release.entitlements --sign "$IDENTITY" "$APP"
 codesign --verify --deep --strict "$APP"
 ditto -c -k --sequesterRsrc --keepParent "$APP" $W/notary.zip
-xcrun notarytool submit $W/notary.zip --keychain-profile $PROFILE --no-s3-acceleration --wait
+# NOTARY_KEYCHAIN: the keychain holding the profile, when it isn't the login keychain (the release workflow's own).
+xcrun notarytool submit $W/notary.zip --keychain-profile $PROFILE ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} --no-s3-acceleration --wait
 xcrun stapler staple "$APP"
 spctl --assess --type execute --verbose=2 "$APP"
-OUT="Release/Jesus Nations Screens $(date +%Y-%m-%d).zip"
+VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")
+OUT="Release/Jesus-Nations-Screens-$VERSION-macOS.zip"
 rm -f "$OUT"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT"
 print "Signed, notarized and stapled: $OUT"

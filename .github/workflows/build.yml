@@ -53,18 +53,18 @@ jobs:
           dotnet-version: 8.0.x
       - name: Tests
         run: dotnet test windows/JesusNations.Screens.sln -c Release
-      - name: Publish x64 and Arm64
+      - name: Same version on Mac and Windows
+        shell: bash
+        run: sh Tools/check_versions.sh
+      - name: Inno Setup (for the installers)
         shell: pwsh
         run: |
-          foreach ($rid in "win-x64", "win-arm64") {
-            # The app and its Claude connector, side by side: the connector opens the app from its own folder.
-            foreach ($project in "JesusNations.Screens.Windows", "JesusNations.Screens.Connector") {
-              dotnet publish "windows/src/$project" -c Release -r $rid --self-contained true `
-                -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
-                -p:DebugType=none -o "out/$rid"
-              if ($LASTEXITCODE -ne 0) { exit 1 }
-            }
+          if (-not (Get-Command iscc.exe -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
           }
+      - name: Publish x64 and Arm64, with installers (unsigned here; the release workflow signs)
+        shell: pwsh
+        run: pwsh windows/installer/build.ps1
       - name: Start-up check (the app opens a throwaway library and stays up)
         shell: pwsh
         run: |
@@ -95,6 +95,20 @@ jobs:
           if (Test-Path $log) { Get-Content $log; Write-Error "The app logged a fault at start-up"; exit 1 }
           if (-not (Test-Path "$env:CUESCREENS_LIBRARY\show.json")) { Write-Error "No library was made"; exit 1 }
           Get-ChildItem "$env:CUESCREENS_LIBRARY\Presentations"
+      - name: Installer check (installs for this user alone, quietly, then uninstalls)
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem out -Filter "*-Windows-x64-Setup.exe" | Select-Object -First 1
+          $dir = "$env:RUNNER_TEMP\jns-install"
+          $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Write-Error "The installer failed (exit code $($p.ExitCode))"; exit 1 }
+          foreach ($f in "JesusNationsScreens.exe", "JesusNationsScreensConnector.exe", "LICENSE.txt", "NOTICE.txt") {
+            if (-not (Test-Path "$dir\$f")) { Write-Error "The installer left out $f"; exit 1 }
+          }
+          $u = Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          if ($u.ExitCode -ne 0) { Write-Error "Uninstalling failed (exit code $($u.ExitCode))"; exit 1 }
+          Start-Sleep -Seconds 3
+          if (Test-Path "$dir\JesusNationsScreens.exe") { Write-Error "Uninstalling left the app behind"; exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: Jesus-Nations-Screens-Windows-x64
@@ -104,4 +118,9 @@ jobs:
         with:
           name: Jesus-Nations-Screens-Windows-arm64
           path: out/win-arm64
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jesus-Nations-Screens-Windows-installers
+          path: out/*-Setup.exe
           retention-days: 14

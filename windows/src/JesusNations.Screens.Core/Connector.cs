@@ -192,6 +192,8 @@ public sealed class McpServer(Func<BridgeClient?> connect)
 {
     public static readonly string[] SupportedVersions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
     public const string ServerName = "jesus-nations-screens";
+    /// The release version (windows/Directory.Build.props), as "0.2.0".
+    public static readonly string AppVersion = typeof(McpServer).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0";
     public const string Unavailable =
         "Jesus Nations Screens is not running and could not be opened on this PC. Open Jesus Nations Screens, then try again.";
 
@@ -241,7 +243,7 @@ public sealed class McpServer(Func<BridgeClient?> connect)
                 {
                     ["protocolVersion"] = SupportedVersions.Contains(asked) ? asked : SupportedVersions[1],
                     ["capabilities"] = new JsonObject { ["tools"] = new JsonObject { ["listChanged"] = false } },
-                    ["serverInfo"] = new JsonObject { ["name"] = ServerName, ["version"] = "0.1.0" },
+                    ["serverInfo"] = new JsonObject { ["name"] = ServerName, ["version"] = AppVersion },
                 };
                 try
                 {

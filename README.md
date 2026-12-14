@@ -17,8 +17,10 @@ Jesus Nations Screens is based on [Churchfront Screens](https://github.com/Churc
 | Windows 10 (1809) or later, x64 and Arm64 | Early: run a service from the same libraries. See [`windows/README.md`](windows/README.md) for what's there and what's still to come. |
 
 Each CI run on GitHub builds the apps and attaches them to the run: `Jesus-Nations-Screens-macOS-universal`, and
-`Jesus-Nations-Screens-Windows-x64` and `-arm64`. They aren't signed yet: on a Mac, right-click the app and choose
-Open the first time; on Windows, choose More info, then Run anyway.
+`Jesus-Nations-Screens-Windows-x64`, `-arm64` and `-installers`. These test builds aren't signed: on a Mac,
+right-click the app and choose Open the first time; on Windows, choose More info, then Run anyway. Signed releases
+(a Mac zip, and a Windows installer for each kind of PC) come from the Release workflow: see
+[`docs/RELEASING.md`](docs/RELEASING.md) for what to set up and how to put out a version.
 
 ## What it does
 

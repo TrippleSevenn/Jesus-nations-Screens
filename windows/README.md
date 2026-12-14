@@ -12,7 +12,7 @@ app, so a church can run the screens from either, or share one library between a
   Next runs from the last slide into the next item, and announcement loops go round. A playlist item's arrangement
   is used.
 - **Screens:** each of the library's screens goes to a display on this PC, or a window to try things. Audience
-  screens show the media layer and the slide layer with the show's dissolves; stage screens show the stage layout
+  screens show the media layer and the slide layer with the Mac's transitions; stage screens show the stage layout
   made on the Mac (or its built-in one). **F12** (or *Screens on*) takes every output down at once.
 - **Timers and stage messages:** start, stop and reset the library's timers, and send a message to the stage screens.
 - **Controls tab:** change the look, run macros, put overlays up and down, and show a message to the room. Slides'
@@ -86,8 +86,11 @@ dotnet publish windows/src/JesusNations.Screens.Connector -c Release -r win-x64 
 Use `-r win-arm64` for Arm64 PCs. To try it against a throwaway library, set `CUESCREENS_LIBRARY` to an empty
 folder first, and choose *None* or *Window* for every screen.
 
-Every CI run on GitHub publishes both as `Jesus-Nations-Screens-Windows-x64` and `Jesus-Nations-Screens-Windows-arm64`.
-They aren't code signed yet, so Windows SmartScreen asks before the first run: choose *More info*, then *Run anyway*.
+`pwsh windows/installer/build.ps1` does all of it for both kinds of PC and adds an installer and a zip for each (it
+needs Inno Setup 6.3 or later). Every CI run on GitHub publishes them as `Jesus-Nations-Screens-Windows-x64`,
+`-arm64` and `-installers`, unsigned: Windows SmartScreen asks before the first run (choose *More info*, then *Run
+anyway*). Signed releases come from the Release workflow once signing is set up: see
+[`docs/RELEASING.md`](../docs/RELEASING.md).
 
 ## Layout
 

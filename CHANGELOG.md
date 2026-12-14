@@ -33,6 +33,12 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   so announcement loops run. Text with letter spacing is drawn with it, and stage screens show a song's chord chart
   above the words, in the key the band plays in or as Nashville numbers, with the key beside the section name.
 
+- Releases: a Release workflow (a version tag, or Run workflow) builds the Mac app and Windows installers and zips
+  for x64 and Arm64, signs and notarizes the Mac app and signs the Windows files when the signing secrets are set,
+  and drafts a GitHub release. `windows/installer/` holds the Inno Setup installer and the build and signing
+  scripts; `docs/RELEASING.md` says what to buy and set up. CI builds the installers and checks one installs and
+  uninstalls, and `Tools/check_versions.sh` keeps the Mac and Windows versions the same.
+
 ### Changed
 - Forked from Churchfront Screens 0.2.0 as Jesus Nations Screens: new name, bundle identifier
   (`org.jesusnations.screens`), app icon and toolbar mark (a screen showing a cross), and connector name

@@ -1,0 +1,182 @@
+name: Release
+
+# Makes a release: the Mac app (universal), the Windows installers and zips (x64 and Arm64), signed when the signing
+# secrets are set up and unsigned otherwise, gathered into a draft GitHub release to check and publish by hand.
+# Start it by pushing a tag such as v0.2.0 (the version in Resources/Info.plist and windows/Directory.Build.props),
+# or from the Actions tab (Run workflow). docs/RELEASING.md lists the secrets and how to get them.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the version (and the tag, when started by one)
+        id: v
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then sh Tools/check_versions.sh "$GITHUB_REF_NAME"; else sh Tools/check_versions.sh; fi
+          echo "version=$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' windows/Directory.Build.props)" >> "$GITHUB_OUTPUT"
+
+  macos:
+    needs: version
+    runs-on: macos-26
+    env:
+      # Whether each secret is set, for the steps' conditions (secrets can't be tested there directly).
+      HAS_MAC_CERT: ${{ secrets.MAC_CERT_P12_BASE64 != '' }}
+      HAS_NOTARY: ${{ secrets.APPLE_ID != '' && secrets.APPLE_APP_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Signing keychain (Developer ID certificate and notarization login)
+        if: env.HAS_MAC_CERT == 'true' && env.HAS_NOTARY == 'true'
+        env:
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -e
+          KC="$RUNNER_TEMP/release.keychain-db"
+          KCPASS=$(uuidgen)
+          security create-keychain -p "$KCPASS" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPASS" "$KC"
+          echo "$MAC_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPASS" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          IDENTITY=$(security find-identity -v -p codesigning "$KC" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
+          [ -n "$IDENTITY" ] || { echo "::error::MAC_CERT_P12_BASE64 holds no Developer ID Application certificate"; exit 1; }
+          xcrun notarytool store-credentials jns-release --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_PASSWORD" --keychain "$KC"
+          echo "IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "NOTARY_KEYCHAIN=$KC" >> "$GITHUB_ENV"
+      - name: Signed and notarized app
+        if: env.HAS_MAC_CERT == 'true' && env.HAS_NOTARY == 'true'
+        run: PROFILE=jns-release zsh Tools/build_release.sh
+      - name: Unsigned app (no Apple signing secrets set up)
+        if: env.HAS_MAC_CERT != 'true' || env.HAS_NOTARY != 'true'
+        run: |
+          echo "::warning::Mac app not signed: set the Apple secrets (docs/RELEASING.md). Macs will refuse to open it until it is."
+          zsh Tools/make_app.sh release
+          ditto -c -k --sequesterRsrc --keepParent "Release/Jesus Nations Screens.app" \
+            "Release/Jesus-Nations-Screens-${{ needs.version.outputs.version }}-macOS-unsigned.zip"
+      - name: Check both architectures are in the app
+        run: |
+          archs=$(lipo -archs "Release/Jesus Nations Screens.app/Contents/MacOS/CueScreens")
+          echo "$archs"
+          [[ $archs == *x86_64* && $archs == *arm64* ]] || { echo "::error::The app is not universal"; exit 1; }
+      - name: Remove the signing keychain
+        if: always() && env.NOTARY_KEYCHAIN != ''
+        run: security delete-keychain "$NOTARY_KEYCHAIN" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: Release/Jesus-Nations-Screens-*.zip
+          retention-days: 30
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    env:
+      HAS_AZURE_SIGNING: ${{ secrets.AZURE_SIGNING_ACCOUNT != '' && secrets.AZURE_CLIENT_ID != '' }}
+      # A .pfx certificate, for those who have one that can be exported (windows/installer/sign.ps1).
+      WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+      WINDOWS_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Tests
+        run: dotnet test windows/JesusNations.Screens.sln -c Release
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc.exe -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Publish the apps
+        shell: pwsh
+        run: pwsh windows/installer/build.ps1 -Step publish
+      # Microsoft's Artifact Signing (formerly Trusted Signing): https://github.com/Azure/artifact-signing-action
+      - name: Sign the apps (Artifact Signing)
+        if: env.HAS_AZURE_SIGNING == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\out
+          files-folder-filter: exe
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Installers and zips
+        shell: pwsh
+        run: pwsh windows/installer/build.ps1 -Step package
+      - name: Sign the installers (Artifact Signing)
+        if: env.HAS_AZURE_SIGNING == 'true'
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\out
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Report what is signed
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem out -Filter *.exe -Recurse
+          $unsigned = @($files | Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -ne "Valid" })
+          $files | ForEach-Object { "{0}: {1}" -f $_.Name, (Get-AuthenticodeSignature $_.FullName).Status }
+          if ($unsigned.Count -gt 0) {
+            Write-Output "::warning::$($unsigned.Count) Windows files are not signed: set up signing (docs/RELEASING.md). SmartScreen will warn before they run."
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: |
+            out/*-Setup.exe
+            out/Jesus-Nations-Screens-*-Windows-*.zip
+          retention-days: 30
+
+  release:
+    needs: [version, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Draft release (check it, then publish it on GitHub)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          ls -l dist
+          gh release create "v$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Jesus Nations Screens $VERSION" \
+            --notes "Mac (macOS 14 or later, Intel and Apple silicon): the macOS zip. Windows 10 or later: the x64 Setup for most PCs, the arm64 Setup for Arm PCs. The zips without Setup run without installing. Changes: see CHANGELOG.md."

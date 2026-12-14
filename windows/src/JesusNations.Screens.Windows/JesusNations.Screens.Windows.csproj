@@ -16,9 +16,6 @@
     <AssemblyName>JesusNationsScreens</AssemblyName>
     <ApplicationIcon>..\..\..\Resources\AppIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Product>Jesus Nations Screens</Product>
-    <Version>0.2.0</Version>
-    <Copyright>Based on Churchfront Screens, Apache License 2.0</Copyright>
     <!-- WFAC010 is about Windows Forms apps; this is a WPF app, whose DPI setting belongs in app.manifest. -->
     <NoWarn>$(NoWarn);CA1416;WFAC010</NoWarn>
   </PropertyGroup>

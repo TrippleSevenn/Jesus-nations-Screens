@@ -1,0 +1,10 @@
+<Project>
+  <!-- One version and name for every project (the app, its Claude connector, the core). Keep Version the same as the
+       Mac app's CFBundleShortVersionString in Resources/Info.plist: Tools/check_versions.sh checks it in CI. -->
+  <PropertyGroup>
+    <Version>0.2.0</Version>
+    <Product>Jesus Nations Screens</Product>
+    <Company>Jesus Nations</Company>
+    <Copyright>Based on Churchfront Screens, Apache License 2.0</Copyright>
+  </PropertyGroup>
+</Project>
