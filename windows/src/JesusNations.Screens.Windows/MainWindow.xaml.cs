@@ -365,6 +365,14 @@ public partial class MainWindow : Window, IToolHost
         UpdateStatus();
     }
 
+    private void ShowSetup_Click(object sender, RoutedEventArgs e)
+    {
+        new ShowSetupWindow { Owner = this }.ShowDialog();
+        BuildControls();
+        BuildTimerRows();
+        UpdateStatus();
+    }
+
     private void Network_Click(object sender, RoutedEventArgs e)
     {
         new NetworkWindow(App.Control) { Owner = this }.ShowDialog();

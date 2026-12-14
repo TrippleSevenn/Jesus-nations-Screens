@@ -51,6 +51,10 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   MIDI inputs (all, or the ones ticked) run the library's mappings and the MIDI note map; MIDI, TCP, UDP, OSC,
   RossTalk and HTTP steps go out as the Mac sends them, a MIDI step only to the port it names (or every port when it
   names none). The Network window lists the inputs and outputs, shows the MIDI received and turns the note map on.
+- Windows makes and changes timers, macros, messages, overlays and looks (*Set up show…*): timers of each kind with
+  their length or time of day, macros whose steps are typed as they're said ("look Stream", "wait 5") or added as
+  sends to other gear, message wording with fields, an overlay's words and auto clear, and which layers each screen
+  shows in a look. They're written with every field the Mac needs, so either computer runs what the other made.
 
 - Releases: a Release workflow (a version tag, or Run workflow) builds the Mac app and Windows installers and zips
   for x64 and Arm64, signs and notarizes the Mac app and signs the Windows files when the signing secrets are set,

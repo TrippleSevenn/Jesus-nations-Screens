@@ -20,6 +20,7 @@
           <ToggleButton x:Name="OutputsToggle" Content="Screens on" IsChecked="True" Click="OutputsToggle_Click"
                         ToolTip="Takes every output down at once, or puts them back (F12)" />
           <Button Content="Set up screens…" Click="SetupScreens_Click" />
+          <Button Content="Set up show…" Click="ShowSetup_Click" ToolTip="Make and change timers, macros, messages, overlays and looks" />
           <Button Content="Network…" Click="Network_Click" ToolTip="Let other apps, computers and phones run the screens" />
           <Button Content="Set up Claude…" Click="SetUpClaude_Click" ToolTip="Let the Claude desktop app make songs and services and run the screens" />
         </StackPanel>
@@ -79,15 +80,15 @@
             <StackPanel Margin="10,8">
               <TextBlock Text="LOOK" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,0,0,4" />
               <ComboBox x:Name="LookPicker" SelectionChanged="LookPicker_SelectionChanged"
-                        ToolTip="Which layers each screen shows; looks are made in the Mac app" />
+                        ToolTip="Which layers each screen shows; looks are made under Set up show" />
               <TextBlock Text="MACROS" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,14,0,4" />
-              <TextBlock x:Name="NoMacros" Text="No macros yet. Make them in the Mac app." Foreground="{StaticResource InkSubtle}" FontSize="12" TextWrapping="Wrap" />
+              <TextBlock x:Name="NoMacros" Text="No macros yet. Make them under Set up show." Foreground="{StaticResource InkSubtle}" FontSize="12" TextWrapping="Wrap" />
               <WrapPanel x:Name="MacroButtons" />
               <TextBlock Text="OVERLAYS" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,14,0,4" />
-              <TextBlock x:Name="NoProps" Text="No overlays yet. Make them in the Mac app." Foreground="{StaticResource InkSubtle}" FontSize="12" TextWrapping="Wrap" />
+              <TextBlock x:Name="NoProps" Text="No overlays yet. Make them under Set up show." Foreground="{StaticResource InkSubtle}" FontSize="12" TextWrapping="Wrap" />
               <WrapPanel x:Name="PropButtons" />
               <TextBlock Text="MESSAGE" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,14,0,4" />
-              <TextBlock x:Name="NoMessages" Text="No messages yet. Make them in the Mac app." Foreground="{StaticResource InkSubtle}" FontSize="12" TextWrapping="Wrap" />
+              <TextBlock x:Name="NoMessages" Text="No messages yet. Make them under Set up show." Foreground="{StaticResource InkSubtle}" FontSize="12" TextWrapping="Wrap" />
               <ComboBox x:Name="MessagePicker" SelectionChanged="MessagePicker_SelectionChanged" />
               <StackPanel x:Name="MessageFields" Margin="0,4,0,0" />
               <StackPanel x:Name="MessageButtons" Orientation="Horizontal" Margin="0,4,0,0">
@@ -141,7 +142,7 @@
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="12,6,12,0">
           <TextBlock Text="TIMERS" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,0,0,4" />
-          <TextBlock x:Name="NoTimers" Text="No timers yet. Make them in the Mac app." Foreground="{StaticResource InkSubtle}" FontSize="12" />
+          <TextBlock x:Name="NoTimers" Text="No timers yet. Make them under Set up show." Foreground="{StaticResource InkSubtle}" FontSize="12" />
           <StackPanel x:Name="TimerRows" />
           <TextBlock Text="STAGE MESSAGE" Foreground="{StaticResource InkSubtle}" FontWeight="Bold" FontSize="11" Margin="0,12,0,4" />
           <DockPanel>

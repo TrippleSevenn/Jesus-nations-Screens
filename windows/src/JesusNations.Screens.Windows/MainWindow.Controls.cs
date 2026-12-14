@@ -6,7 +6,7 @@ using JesusNations.Screens.Core;
 
 namespace JesusNations.Screens.Windows;
 
-/// The Controls tab: the look, macros, overlays and the audience message, all made in the Mac app and run here.
+/// The Controls tab: the look, macros, overlays, the audience message and music, made here (Set up show) or on the Mac.
 public partial class MainWindow
 {
     private bool fillingLooks;

@@ -27,8 +27,8 @@ app, so a church can run the screens from either, or share one library between a
 ## Not yet on Windows
 
 These are in the Mac app and still to come here: on stage screens, playback sync and other
-screens' output (the rest of a Mac stage layout shows); making and editing timers, macros, overlays, messages and
-looks (the Mac's run here); macro and slide steps for canvases; NDI and
+screens' output (the rest of a Mac stage layout shows); designing overlays, messages and stage layouts (made on the
+Mac, they show here; their words change here); macro and slide steps for canvases; NDI and
 DeckLink outputs, cameras, playback sync, and importing from other apps. Slides that use them still show; the parts the Windows app doesn't
 draw are left out, and saving never removes them from the library.
 
