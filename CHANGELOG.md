@@ -60,6 +60,10 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   plain lyrics and SongSelect text, ChordPro (chords kept for the stage), OpenLyrics with its verse order, Keynote
   files (words and presenter notes, without Keynote), PDFs as one picture a page, and a folder of pictures as one
   slide each in name order. A file it can't read says why.
+- Windows has the Mac's built-in Bible (*Bible…*, Ctrl+B): the King James Version, with references typed as people
+  type them ("jn 3:16-18", "Psalm 23", "1 Cor 13:4-7; Matthew 11:28-30"), a preview of how the verses fall on
+  slides, verse numbers and words a slide, then make the slides, add them to the service or show them now. The
+  connector has the Mac's `bible` tool too.
 - Windows makes a service from a Planning Center plan (*Planning Center…*), as the Mac does: headers, songs matched
   to the library or built from Planning Center's lyrics and chord chart, each song's key and arrangement; pulling
   the same plan again replaces its service. The token is kept for the Windows account on that PC only.

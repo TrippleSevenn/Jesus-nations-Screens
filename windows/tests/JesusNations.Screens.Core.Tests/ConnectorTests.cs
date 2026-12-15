@@ -62,8 +62,10 @@ public class AssistantToolsTests
         Assert.Equal(names.Count, names.Distinct().Count());
         // Every name here is one the Mac app's connector has too, so a chat works the same on either computer.
         var assistant = Path.Combine(FindRepoRoot(), "Sources", "CueScreens", "Assistant");
-        var mac = File.ReadAllText(Path.Combine(assistant, "AssistantTools.swift")) + File.ReadAllText(Path.Combine(assistant, "ConnectorTools.swift"));
-        foreach (var n in names) Assert.Contains($"tool(\"{n}\"", mac, StringComparison.Ordinal);
+        var mac = File.ReadAllText(Path.Combine(assistant, "AssistantTools.swift")) + File.ReadAllText(Path.Combine(assistant, "ConnectorTools.swift"))
+            + File.ReadAllText(Path.Combine(FindRepoRoot(), "Sources", "CueScreens", "UI", "BibleSheet.swift"));   // the Mac's bible tool
+        foreach (var n in names)
+            Assert.True(mac.Contains($"tool(\"{n}\"", StringComparison.Ordinal) || mac.Contains($"\"name\": \"{n}\"", StringComparison.Ordinal), $"{n} isn't a Mac tool");
         foreach (var d in defs.OfType<JsonObject>())
         {
             Assert.False(string.IsNullOrWhiteSpace(d["description"]!.GetValue<string>()));
@@ -73,6 +75,24 @@ public class AssistantToolsTests
             foreach (var r in (JsonArray)schema["required"]!) Assert.True(props.ContainsKey(r!.GetValue<string>()), $"{d["name"]} requires {r}");
         }
         Assert.Contains("Windows", AssistantTools.Instructions);
+    }
+
+    [Fact]
+    public void ClaudeMakesScriptureSlides()
+    {
+        using var t = new TempLibrary();
+        var (lib, live, _, tools) = Open(t);
+        var look = tools.Run("bible", JsonNode.Parse("""{"action":"lookup","reference":"John 11:35"}""") as JsonObject);
+        Assert.False(look.IsError);
+        Assert.Equal("John 11:35 (KJV)\n35 Jesus wept.", look.Text);
+        var bad = tools.Run("bible", JsonNode.Parse("""{"action":"lookup","reference":"Hezekiah 1"}""") as JsonObject);
+        Assert.True(bad.IsError);
+
+        var made = tools.Run("bible", JsonNode.Parse("""{"action":"slides","reference":"Psalm 23","add_to_service":true,"show":true}""") as JsonObject);
+        Assert.False(made.IsError, made.Text);
+        var p = lib.Presentations.Single(x => x.Name == "Psalm 23 (KJV)");
+        Assert.Equal(p.Id, live.Presentation?.Id);
+        Assert.Contains(lib.Show.Playlists.SelectMany(pl => pl.Items), i => i.PresentationId == p.Id);
     }
 
     static string FindRepoRoot()

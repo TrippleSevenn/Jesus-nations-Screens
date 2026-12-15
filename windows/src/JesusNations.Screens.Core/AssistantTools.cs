@@ -38,7 +38,7 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
     public ToolResult Run(string name, JsonObject? input)
     {
         input ??= new JsonObject();
-        var writes = !Reads.Contains(name);
+        var writes = !Reads.Contains(name) && !(name == "bible" && input.Str("action") != "slides");
         if (writes && lib.ReadOnly)
             return new("This library was opened without saving on this PC (it is open on another computer), so nothing can be " +
                        "changed here. Live commands still work.", true);
@@ -59,6 +59,7 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
                 "set_slide_media" => SetSlideMedia(input),
                 "live" => LiveCommand(input.Str("command", "")),
                 "open" => Open(input),
+                "bible" => BibleTool(input),
                 _ => new ToolResult($"The Windows app has no tool called {name}.", true),
             };
             if (writes && !result.IsError) host.LibraryChanged();
@@ -66,6 +67,30 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
         }
         catch (ToolException e) { return new(e.Message, true); }
         catch (Exception e) { return new("The app could not do that: " + e.Message, true); }
+    }
+
+    // MARK: Scripture
+
+    private ToolResult BibleTool(JsonObject input)
+    {
+        IReadOnlyList<Bible.Passage> passages;
+        try { passages = Bible.Kjv.Passages(input.Str("reference", "")); }
+        catch (ImportException e) { throw new ToolException(e.Message); }
+        if (input.Str("action") == "slides")
+        {
+            var p = Bible.Kjv.Presentation(passages, input.Str("name") is { Length: > 0 } n ? n : null,
+                (int)input.Num("max_chars", 220), input.Bool("verse_numbers", false));
+            // The upcoming service: the one open in the operator window, else the one live, else the newest.
+            var service = input.Bool("add_to_service", false)
+                ? lib.Playlist(host.OpenPlaylistId) ?? live.Playlist ?? lib.Show.Playlists.LastOrDefault()
+                : null;
+            var saved = Bible.Save(lib, p, service);
+            if (input.Bool("show", false)) live.Fire(saved, 0);
+            var count = saved.Groups.Sum(g => g.Slides.Count);
+            return new ToolResult($"Made {saved.Name}, {count} slides." + (service is null ? "" : $" Added to {service.Name}."));
+        }
+        return new ToolResult(string.Join("\n\n", passages.Select(p =>
+            p.Reference + " (KJV)\n" + string.Join(" ", p.Verses.Select(v => $"{v.Number} {v.Text}")))));
     }
 
     // MARK: Reading
@@ -1056,7 +1081,9 @@ public sealed class AssistantTools(Library lib, Live live, IToolHost host)
         {"name":"live","description":"Control the screens right now. One command per call: next, previous, next item, previous item, clear all, clear slide, clear media, logo, outputs on|off|toggle, slide <n>, item <n> [slide <m>], playlist <name> item <n> [slide <m>], presentation <name> [<n>], group <name>, go to <group>, media <media bin item>, stage <message> (words for the stage screens only), hide stage, timer start|stop|reset|restart [<name>], timer add|subtract <minutes> [<name>], macro <name>, overlay <name> (puts it up or takes it down), clear overlays, message <name> [<words> | field=value; field=value], hide message, look <name>, pause media, resume media, music <music playlist>|next|stop, stop music, next track. Returns what is on the screens after it.",
          "inputSchema":{"type":"object","properties":{"command":{"type":"string"}},"required":["command"]}},
         {"name":"open","description":"Show a presentation or playlist on the operator's screen (does not change what is live).",
-         "inputSchema":{"type":"object","properties":{"presentation":{"type":"string"},"playlist":{"type":"string"}},"required":[]}}
+         "inputSchema":{"type":"object","properties":{"presentation":{"type":"string"},"playlist":{"type":"string"}},"required":[]}},
+        {"name":"bible","description":"The King James Version is built in (public domain in most countries). lookup returns the verses for a reference (\"John 3:16\", \"Psalm 23\", \"1 Cor 13:4-7; Matthew 11:28-30\"). slides makes a scripture presentation (a slide per screenful, the reference on each), optionally added to the upcoming service or shown now. For other translations the church provides the text.",
+         "inputSchema":{"type":"object","properties":{"action":{"type":"string","enum":["lookup","slides"]},"reference":{"type":"string"},"name":{"type":"string","description":"Presentation name; defaults to the reference"},"verse_numbers":{"type":"boolean"},"max_chars":{"type":"integer","description":"About how many characters a slide holds; 220 by default"},"add_to_service":{"type":"boolean"},"show":{"type":"boolean"}},"required":["action","reference"]}}
         ]
         """;
 }

@@ -51,7 +51,7 @@ click **Set up Claude…** in the toolbar, then quit and reopen Claude. That add
 
 The tools are the Mac app's, where the Windows app can do the same thing: `get_show`, `get_now`, `get_presentation`,
 `search_library`, `create_presentation`, `update_presentation`, `delete_presentation`, `create_playlist`,
-`edit_playlist`, `update_playlist`, `set_slide_media`, `live` and `open`. So a chat that set up Sunday on a Mac works
+`edit_playlist`, `update_playlist`, `set_slide_media`, `live`, `open` and `bible`. So a chat that set up Sunday on a Mac works
 on a PC too.
 
 - The connector reaches the running app over this PC's loopback only, with a secret that changes each time the app

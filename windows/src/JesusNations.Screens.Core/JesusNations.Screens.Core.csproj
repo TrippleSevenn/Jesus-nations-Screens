@@ -10,4 +10,9 @@
     <RootNamespace>JesusNations.Screens.Core</RootNamespace>
   </PropertyGroup>
 
+  <!-- The public domain King James Version the Mac app ships (see NOTICE), built in so scripture needs no setup. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../../Resources/Bibles/KJV.json" LogicalName="Bibles.KJV.json" />
+  </ItemGroup>
+
 </Project>

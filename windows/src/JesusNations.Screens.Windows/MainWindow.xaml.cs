@@ -49,6 +49,7 @@ public partial class MainWindow : Window, IToolHost
             case Key.F1: Live.ClearAll(); break;
             case Key.F2: Live.ClearSlide(); break;
             case Key.F3: Live.ClearMedia(); break;
+            case Key.B when Keyboard.Modifiers == ModifierKeys.Control: OpenBible(); e.Handled = true; break;
             case Key.F4: Live.ClearToLogo(); break;
             case Key.F12: OutputsToggle.IsChecked = !OutputsToggle.IsChecked; OutputsToggle_Click(this, new RoutedEventArgs()); break;
             default: return;
@@ -266,6 +267,20 @@ public partial class MainWindow : Window, IToolHost
             menu.Items.Add(item);
         }
         menu.IsOpen = true;
+    }
+
+    private void Bible_Click(object sender, RoutedEventArgs e) => OpenBible();
+
+    private void OpenBible()
+    {
+        var service = CurrentPlaylist;
+        var w = new BibleWindow(Lib, Live, service) { Owner = this };
+        w.ShowDialog();
+        if (w.Made is not { } p) return;
+        SearchBox.Text = "";
+        RefreshLibraryList();
+        LibraryList.SelectedItem = LibraryList.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag is Guid g && g == p.Id);
+        if (service is not null) RefreshItems();
     }
 
     private void PlanningCenter_Click(object sender, RoutedEventArgs e)

@@ -52,6 +52,7 @@
               <ComboBox x:Name="PlaylistPicker" SelectionChanged="PlaylistPicker_SelectionChanged" />
             </DockPanel>
             <WrapPanel DockPanel.Dock="Bottom" Margin="6">
+              <Button Content="Bible…" Click="Bible_Click" ToolTip="Scripture slides from the built-in King James Version (Ctrl+B)" />
               <Button Content="Add media…" Click="AddMedia_Click" />
               <Button Content="Add camera…" Click="AddCamera_Click" />
               <Button Content="Planning Center…" Click="PlanningCenter_Click" ToolTip="Make a service from a Planning Center plan" />
@@ -70,6 +71,7 @@
                      ToolTip="Search names and words" />
             <WrapPanel DockPanel.Dock="Bottom" Margin="6">
               <Button Content="New…" Click="NewSong_Click" />
+              <Button Content="Bible…" Click="Bible_Click" ToolTip="Scripture slides from the built-in King James Version (Ctrl+B)" />
               <Button Content="Import…" Click="Import_Click" ToolTip="Songs from text, ChordPro, OpenLyrics or ProPresenter files, or pictures as slides" />
               <Button Content="Pictures folder…" Click="ImportFolder_Click" ToolTip="A folder of pictures (a slide deck exported as images) as one presentation" />
               <Button Content="Edit words…" Click="EditSong_Click" />
