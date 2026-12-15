@@ -88,6 +88,10 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   the signing identity and notary profile from `IDENTITY` and `PROFILE`.
 
 ### Fixed
+- Switching the live camera on the Mac (Camo to the built-in FaceTime camera, say) showed nothing: the 1080p
+  setting was kept from the old camera, the new one couldn't take it and was left out, and the session ran empty
+  without a word. The new camera is attached first and gets the best quality it can send; one that can't be
+  started now says so in the log.
 - Windows: a number set by the app itself (not read from a file) was read back as zero.
 - Windows: the item on screen keeps its place when its playlist is reordered or edited, so Next carries on from it.
 

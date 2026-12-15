@@ -63,10 +63,22 @@ final class CameraFeed: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputS
             return
         }
         session.beginConfiguration()
-        session.sessionPreset = session.canSetSessionPreset(.hd1920x1080) ? .hd1920x1080 : .high
         for i in session.inputs { session.removeInput(i) }
         for o in session.outputs { session.removeOutput(o) }
-        if session.canAddInput(input) { session.addInput(input) }
+        // The quality is chosen for the new camera, after it's attached. Chosen while the old one was still in the
+        // session, 1080p could be kept for a camera that can't send it (most built-in FaceTime cameras), and the
+        // session then refused the new camera and ran empty. `.high` is what every camera can send.
+        session.sessionPreset = .high
+        guard session.canAddInput(input) else {
+            session.commitConfiguration()
+            if session.isRunning { session.stopRunning() }
+            deviceID = nil
+            let name = device.localizedName
+            Task { @MainActor in Live.shared.log("Couldn't start \(name). Another app may be using it; close that app and choose it again.") }
+            return
+        }
+        session.addInput(input)
+        if session.canSetSessionPreset(.hd1920x1080) { session.sessionPreset = .hd1920x1080 }
         let out = AVCaptureVideoDataOutput()
         out.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         out.alwaysDiscardsLateVideoFrames = true
@@ -75,6 +87,11 @@ final class CameraFeed: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputS
         session.commitConfiguration()
         deviceID = id
         if !session.isRunning { session.startRunning() }
+    }
+
+    /// The camera the session is showing now, by device id; nil when none is attached. For the self-tests.
+    var attachedDeviceID: String? {
+        queue.sync { (session.inputs.first as? AVCaptureDeviceInput)?.device.uniqueID }
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {

@@ -41,6 +41,7 @@ enum BugfixSelfTest {
             editModeChanges(check)
             await securityGuards(check)
             await compatibility(check)
+            await cameraSwitch(check)
             r["failed"] = r.filter { ($0.value as? Bool) == false }.map(\.key).sorted()
             Store.shared.saveNow()
             if let d = try? JSONSerialization.data(withJSONObject: r, options: [.prettyPrinted, .sortedKeys]) {
@@ -51,6 +52,27 @@ enum BugfixSelfTest {
     }
 
     private static func slide(_ s: String) -> Slide { .text(s) }
+
+    // Switching cameras attaches the new one. The quality used to be chosen while the old camera was attached, so a
+    // camera that can't send 1080p (a built-in FaceTime camera after Camo) was refused and the session ran empty.
+    // Needs two cameras and camera access already given; otherwise it's skipped (the check isn't written).
+    private static func cameraSwitch(_ check: (String, Bool) -> Void) async {
+        let cams = CameraFeed.devices()
+        guard cams.count >= 2, AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }
+        var all = true
+        for d in cams + [cams[0]] {
+            CameraFeed.shared.start(CameraFeed.ref(for: d))
+            var attached: String?
+            for _ in 0..<40 {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                attached = CameraFeed.shared.attachedDeviceID
+                if attached == d.uniqueID { break }
+            }
+            if attached != d.uniqueID { all = false }
+        }
+        check("camera.switchAttachesEach", all)
+        CameraFeed.shared.stop()
+    }
 
     // Bug 1: the live cue stays on its slide when the presentation changes.
     private static func cuesFollowEdits(_ check: (String, Bool) -> Void) async {
