@@ -109,6 +109,8 @@ public partial class App : Application
         Live.Outbound.Log = Report;
         Control.Hub.MidiMap.Log = Report;
         ApplyMidi();
+
+        UiTest.StartIfAsked(main);
     }
 
     /// Opens the MIDI inputs the settings ask for, when they change (or `force`: after plugging one in).

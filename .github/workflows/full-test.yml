@@ -1,0 +1,62 @@
+name: Full test
+
+# Every self-test of both apps, on real Mac and Windows machines: the Mac's suites (keys, builds, imports, playlist
+# files, copy and paste, every assistant tool and live command, every settings page and sheet) and the Windows app
+# clicking every button in every window. Run by hand, or on a push that touches either app.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["Sources/**", "windows/**", "Tools/dev/**", ".github/workflows/full-test.yml"]
+
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every Mac self-test suite
+        run: LIMIT=600 zsh Tools/dev/run_all_selftests.sh "$RUNNER_TEMP/mac-tests"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-test-reports
+          path: |
+            ${{ runner.temp }}/mac-tests/**/*.json
+            ${{ runner.temp }}/mac-tests/**/*.out
+            ${{ runner.temp }}/mac-tests/*.log
+            ${{ runner.temp }}/mac-tests/**/*.png
+          retention-days: 14
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Tests
+        run: dotnet test windows/JesusNations.Screens.sln -c Release
+      - name: Build the app
+        run: dotnet build windows/src/JesusNations.Screens.Windows -c Release -o out/app
+      - name: Click every button in every window
+        shell: pwsh
+        run: |
+          $env:CUESCREENS_LIBRARY = "$env:RUNNER_TEMP\ui-library"
+          $env:JNS_UITEST = "$env:RUNNER_TEMP\ui-report.json"
+          $p = Start-Process -FilePath "out/app/JesusNationsScreens.exe" -PassThru
+          if (-not $p.WaitForExit(1500000)) { Stop-Process -Id $p.Id; Write-Error "The click-through was still running after 25 minutes"; exit 1 }
+          if (-not (Test-Path $env:JNS_UITEST)) { Write-Error "No report (exit code $($p.ExitCode))"; exit 1 }
+          $r = Get-Content $env:JNS_UITEST -Raw | ConvertFrom-Json
+          "Clicked $($r.clicked) controls in $($r.windows) windows"
+          $r.log | ForEach-Object { "  $_" }
+          $log = "$env:LOCALAPPDATA\Jesus Nations Screens\log.txt"
+          if (Test-Path $log) { "App log:"; Get-Content $log }
+          if ($r.faults.Count -gt 0) { "Faults:"; $r.faults | ForEach-Object { "  $_" }; Write-Error "$($r.faults.Count) controls failed"; exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-test-report
+          path: ${{ runner.temp }}/ui-report.json
+          retention-days: 14
