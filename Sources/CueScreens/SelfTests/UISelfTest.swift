@@ -17,6 +17,14 @@ final class UISelfTest {
         guard let out = ProcessInfo.processInfo.environment["CUESCREENS_UITEST"] else { return }
         let t = UISelfTest(out: out)
         shared = t
+        // Something pressed that quits the app still leaves a report, naming what was pressed last.
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                guard !t.finished else { return }
+                t.faults.append("the app quit after: \(t.current)")
+                t.finish(quit: false)
+            }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { MainActor.assumeIsolated { t.start() } }
     }
 
@@ -38,6 +46,7 @@ final class UISelfTest {
     // Never pressed: they quit or relaunch the app, move its library, or open a web page to sign up.
     private static let skip = ["Quit", "Relaunch", "Move Library", "Open Another Library", "Get a key", "Close Window",
                                "Hide", "Minimize", "Zoom", "Enter Full Screen", "Services", "Print", "Bring All to Front"]
+    private static let titleBar: Set<String> = ["AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"]
     // Words on buttons that close their window or sheet: pressed after everything else in it.
     private static let closers = ["Done", "Create", "Add", "Save", "OK", "Close", "Cancel"]
 
@@ -146,6 +155,9 @@ final class UISelfTest {
         var found: [(String, NSObject, Int)] = []
         for el in elements(w) {
             guard let role = string(el, "accessibilityRole") else { continue }
+            // The title bar's own buttons: closing the operator window quits the app, and the others hide or resize it.
+            if let sub = string(el, "accessibilitySubrole"), Self.titleBar.contains(sub) { continue }
+            if let b = el as? NSButton, [.closeButton, .miniaturizeButton, .zoomButton].contains(where: { w.standardWindowButton($0) === b }) { continue }
             let label = [string(el, "accessibilityLabel"), string(el, "accessibilityTitle"), string(el, "accessibilityIdentifier")]
                 .compactMap { $0 }.first { !$0.isEmpty } ?? ""
             let kind: String
@@ -218,7 +230,11 @@ final class UISelfTest {
         w.title.isEmpty ? (w.sheetParent != nil ? "sheet on \(w.sheetParent!.title)" : NSStringFromClass(type(of: w))) : w.title
     }
 
-    private func finish() {
+    private var finished = false
+
+    private func finish(quit: Bool = true) {
+        guard !finished else { return }
+        finished = true
         timer?.invalidate()
         log.append(String(format: "finished in %.0f s", Date().timeIntervalSince(started)))
         var controls: [String: [String]] = [:]
@@ -229,7 +245,7 @@ final class UISelfTest {
             try? d.write(to: URL(fileURLWithPath: out))
         }
         Store.shared.saveNow()
-        NSApp.terminate(nil)
+        if quit { NSApp.terminate(nil) }
     }
 }
 #endif

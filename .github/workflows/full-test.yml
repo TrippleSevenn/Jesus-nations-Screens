@@ -25,6 +25,7 @@ jobs:
             ${{ runner.temp }}/mac-tests/**/*.json
             ${{ runner.temp }}/mac-tests/**/*.out
             ${{ runner.temp }}/mac-tests/*.log
+            ${{ runner.temp }}/mac-tests/*.progress
             ${{ runner.temp }}/mac-tests/**/*.png
           retention-days: 14
 
