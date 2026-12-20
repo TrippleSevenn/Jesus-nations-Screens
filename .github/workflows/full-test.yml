@@ -38,8 +38,27 @@ jobs:
           dotnet-version: 8.0.x
       - name: Tests
         run: dotnet test windows/JesusNations.Screens.sln -c Release
-      - name: Build the app
-        run: dotnet build windows/src/JesusNations.Screens.Windows -c Release -o out/app
+      - name: Build the app as it ships (single file, with the Claude connector beside it)
+        shell: pwsh
+        run: |
+          foreach ($project in "JesusNations.Screens.Windows", "JesusNations.Screens.Connector") {
+            dotnet publish "windows/src/$project" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true `
+              -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o out/app
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+      - name: The free NDI runtime (its official download link), so NDI is sent and received for real
+        id: ndi
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://ndi.link/NDIRedistV6" -OutFile "$env:RUNNER_TEMP\ndi-runtime.exe"
+          $p = Start-Process "$env:RUNNER_TEMP\ndi-runtime.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          "Installer exit code: $($p.ExitCode)"
+          $dir = [Environment]::GetEnvironmentVariable("NDI_RUNTIME_DIR_V6", "Machine")
+          if (-not $dir -or -not (Test-Path "$dir\Processing.NDI.Lib.x64.dll")) { Write-Error "The NDI runtime did not install"; exit 1 }
+          "NDI_RUNTIME_DIR_V6=$dir" >> $env:GITHUB_ENV
+          "JNS_UITEST_NDI=1" >> $env:GITHUB_ENV
+          "NDI runtime in $dir"
       - name: Click every button in every window
         shell: pwsh
         run: |
@@ -50,6 +69,7 @@ jobs:
           if (-not (Test-Path $env:JNS_UITEST)) { Write-Error "No report (exit code $($p.ExitCode))"; exit 1 }
           $r = Get-Content $env:JNS_UITEST -Raw | ConvertFrom-Json
           "Clicked $($r.clicked) controls in $($r.windows) windows"
+          $r.devices | ForEach-Object { "  $_" }
           $r.log | ForEach-Object { "  $_" }
           $log = "$env:LOCALAPPDATA\Jesus Nations Screens\log.txt"
           if (Test-Path $log) { "App log:"; Get-Content $log }

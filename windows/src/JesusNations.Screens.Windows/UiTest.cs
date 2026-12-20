@@ -26,7 +26,7 @@ public static class UiTest
     {
         public readonly HashSet<string> Done = new();
         public readonly HashSet<string> Tabs = new();
-        public int Actions;
+        public int Actions, Round;
     }
 
     private static string reportPath = "";
@@ -61,8 +61,91 @@ public static class UiTest
         }));
         timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(120) };
         timer.Tick += (_, _) => Tick(main);
-        // Give the main window a moment to fill in before the first press.
-        main.Dispatcher.BeginInvoke(() => timer.Start(), DispatcherPriority.ApplicationIdle);
+        // MIDI and NDI first, then the click-through once the main window has filled in.
+        main.Dispatcher.BeginInvoke(async () =>
+        {
+            try { await DeviceChecks(); }
+            catch (Exception ex) { faults.Add($"device checks: {ex.GetType().Name}: {ex.Message}"); }
+            timer.Start();
+        }, DispatcherPriority.ApplicationIdle);
+    }
+
+    private static readonly List<string> devices = new();
+
+    /// MIDI out through every port this PC has (a Windows PC always has its built-in synth), and NDI sent from
+    /// this app and received back by it, through the NDI runtime, when the runtime is installed.
+    /// JNS_UITEST_NDI=1 makes a missing runtime a fault (the test machine installs it first).
+    private static async Task DeviceChecks()
+    {
+        var outs = App.Midi.Destinations;
+        var ins = WinMidi.Sources();
+        devices.Add($"MIDI inputs: {(ins.Count > 0 ? string.Join(", ", ins) : "none")}");
+        devices.Add($"MIDI outputs: {(outs.Count > 0 ? string.Join(", ", outs) : "none")}");
+        foreach (var o in outs)
+        {
+            try
+            {
+                App.Midi.Send(o, 0x90, 60, 1);
+                await Task.Delay(50);
+                App.Midi.Send(o, 0x80, 60, 0);
+                devices.Add($"MIDI out to {o}: sent");
+            }
+            catch (Exception ex) { faults.Add($"MIDI out to {o}: {ex.Message}"); }
+        }
+        // A slide action's MIDI send goes the same way, by name.
+        if (outs.Count > 0)
+        {
+            var logs = new List<string>();
+            var o = new JesusNations.Screens.Core.Outbound { Midi = App.Midi, Log = logs.Add };
+            await o.Send(new JesusNations.Screens.Core.LiveAction("sendMIDI", new System.Text.Json.Nodes.JsonObject
+            {
+                ["port"] = outs[0], ["kind"] = "noteOn", ["channel"] = 1, ["number"] = 62, ["value"] = 1,
+            }));
+            await Task.Delay(300);
+            if (logs.Any(l => l.Contains("MIDI"))) faults.Add($"A MIDI send from a slide: {string.Join("; ", logs)}");
+            else devices.Add($"A slide's MIDI send to {outs[0]}: sent");
+        }
+
+        var required = Environment.GetEnvironmentVariable("JNS_UITEST_NDI") == "1";
+        if (NdiLib.Runtime is not { } runtime)
+        {
+            devices.Add("NDI: the runtime isn't installed, so NDI wasn't tested");
+            if (required) faults.Add("NDI: the runtime isn't installed");
+            return;
+        }
+        devices.Add($"NDI runtime: {runtime}");
+        // A red picture sent the way an NDI screen sends, found on the network, and received back.
+        var name = $"UI Test {Environment.ProcessId}";
+        var picture = new Border { Width = 64, Height = 36, Background = Brushes.Red };
+        var holder = new Window { Width = 64, Height = 36, Left = -2000, Top = -2000, WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false, Content = picture, Title = "NDI test picture" };
+        holder.Show();
+        using var sender = new NdiSender(picture, name, 64, 36, alpha: false);
+        if (!sender.Running) { faults.Add("NDI: the sender could not start"); holder.Close(); return; }
+        var result = await Task.Run(() =>
+        {
+            string? found = null;
+            for (var i = 0; i < 10 && found is null; i++) found = NdiLib.Sources(1000).FirstOrDefault(s => s.Contains(name));
+            if (found is null) return "NDI: this app's source wasn't found on the network";
+            var recv = NdiLib.RecvOpen(found);
+            try
+            {
+                for (var i = 0; i < 50; i++)
+                {
+                    if (!NdiLib.RecvFrame(recv, 200, out var f)) continue;
+                    var px = new byte[4];
+                    Marshal.Copy(f.Data + (f.YRes / 2) * f.Stride + (f.XRes / 2) * 4, px, 0, 4);
+                    var size = $"{f.XRes}x{f.YRes}";
+                    NdiLib.RecvFree(recv, ref f);
+                    return px[2] > 200 && px[1] < 60 && px[0] < 60 && size == "64x36"
+                        ? $"ok: {found} received at {size}, red as sent"
+                        : $"NDI: {found} came back {size} with colour B{px[0]} G{px[1]} R{px[2]}, not red 64x36";
+                }
+                return "NDI: no picture arrived from this app's source";
+            }
+            finally { NdiLib.RecvClose(recv); }
+        });
+        holder.Close();
+        if (result.StartsWith("ok: ")) devices.Add("NDI " + result[4..]); else faults.Add(result);
     }
 
     private static void Tick(MainWindow main)
@@ -88,17 +171,17 @@ public static class UiTest
         var seen = windows[top];
         if (seen.Actions++ > 600) { faults.Add($"{Name(top)}: more than 600 presses, stopped (a list that keeps growing?)"); Close(top, main); return; }
 
-        if (NextControl(top, seen) is { } next)
+        // Everything in view, then every tab (three rounds, for what a press on one tab adds to another), then the
+        // buttons that close the window.
+        var step = NextControl(top, seen, closers: false);
+        if (step is null && NextTab(top, seen) is { } tab) step = ($"tab {Text(tab.Header)} round {seen.Round}", () => tab.IsSelected = true);
+        step ??= NextControl(top, seen, closers: true);
+        if (step is { } next)
         {
             idle = 0;
             var (key, action) = next;
             seen.Done.Add(key);
             Do($"{Name(top)} > {key}", action);
-            return;
-        }
-        if (NextTab(top, seen) is { } tab)
-        {
-            Do($"{Name(top)} > tab {Text(tab.Header)}", () => tab.IsSelected = true);
             return;
         }
         // Nothing left to press: let it settle once, in case the last press added controls, then move on.
@@ -143,7 +226,7 @@ public static class UiTest
     }
 
     /// The next control in the window not yet used, in reading order, with the window's closing buttons last.
-    private static (string key, Action action)? NextControl(Window w, Seen seen)
+    private static (string key, Action action)? NextControl(Window w, Seen seen, bool closers)
     {
         var all = new List<(string key, Action action, int rank)>();
         var counts = new Dictionary<string, int>();
@@ -165,12 +248,23 @@ public static class UiTest
                     break;
                 case TextBox tb when !tb.IsReadOnly && tb.Text.Length == 0:
                     kind = "field"; label = Label(tb);
-                    action = () => { tb.Focus(); tb.Text = "1"; clicked++; };
+                    // A reference where one is asked for, so the window's buttons have something to work on.
+                    var words = w is BibleWindow ? "John 3:16" : "1";
+                    action = () => { tb.Focus(); tb.Text = words; clicked++; };
+                    break;
+                case FrameworkElement tile when VisualTreeHelper.GetParent(tile) is Panel { Name: "SlideGrid" }:
+                    kind = "slide"; label = (VisualTreeHelper.GetParent(tile) as Panel)!.Children.IndexOf(tile).ToString();
+                    if (int.Parse(label) >= 30) continue;
+                    action = () =>
+                    {
+                        tile.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+                        clicked++;
+                    };
                     break;
                 case ButtonBase b when b.GetType() != typeof(RepeatButton) && b.TemplatedParent is not ComboBox && b.TemplatedParent is not ScrollBar:
-                    var words = Text(b.Content);
-                    if (Skip.Contains(words)) continue;
-                    kind = b is ToggleButton ? "toggle" : "button"; label = words.Length > 0 ? words : Label(b);
+                    var content = Text(b.Content);
+                    if (Skip.Contains(content)) continue;
+                    kind = b is ToggleButton ? "toggle" : "button"; label = content.Length > 0 ? content : Label(b);
                     action = () => { Invoke(b, "OnClick"); clicked++; };
                     break;
             }
@@ -181,18 +275,20 @@ public static class UiTest
             var rank = Array.IndexOf(Closers, label);
             all.Add((key, action, rank < 0 ? -1 : rank));
         }
-        var next = all.Where(c => !seen.Done.Contains(c.key)).OrderBy(c => c.rank).FirstOrDefault();
+        var next = all.Where(c => !seen.Done.Contains(c.key) && (c.rank >= 0) == closers).OrderBy(c => c.rank).FirstOrDefault();
         return next.key is null ? null : (next.key, next.action);
     }
 
     private static TabItem? NextTab(Window w, Seen seen)
     {
-        foreach (var t in Walk(w).OfType<TabControl>())
-            foreach (var item in t.Items.OfType<TabItem>())
-            {
-                var key = Text(item.Header);
-                if (item.IsEnabled && seen.Tabs.Add(key) && !item.IsSelected) return item;
-            }
+        while (seen.Round < 3)
+        {
+            var tabs = Walk(w).OfType<TabControl>().SelectMany(t => t.Items.OfType<TabItem>()).Where(i => i.IsEnabled).ToList();
+            if (tabs.Count == 0) return null;
+            foreach (var item in tabs)
+                if (seen.Tabs.Add($"{seen.Round} {Text(item.Header)}")) return item;
+            seen.Round++;
+        }
         return null;
     }
 
@@ -260,6 +356,7 @@ public static class UiTest
             clicked,
             windows = windows.Count,
             faults,
+            devices,
             log,
             controls = windows.ToDictionary(kv => $"{Name(kv.Key)} ({kv.Key.GetHashCode()})", kv => kv.Value.Done.OrderBy(x => x).ToList()),
         };
