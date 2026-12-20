@@ -38,7 +38,7 @@ final class UISelfTest {
     private var actions: [ObjectIdentifier: Int] = [:]
     private var seenWindows: [ObjectIdentifier: String] = [:]
     private var log: [String] = [], faults: [String] = []
-    private var pressed = 0, idle = 0
+    private var pressed = 0, idle = 0, disabled = 0
     private var trackingMenu: NSMenu?
     private var current = "start"
 
@@ -176,8 +176,11 @@ final class UISelfTest {
         guard menuIndex < menuItems.count else { finish(); return }
         let (menu, item, path) = menuItems[menuIndex]
         menuIndex += 1
+        // Menu commands follow the key window, as when the operator picks one with the app in front.
+        NSApp.activate(ignoringOtherApps: true)
+        if let w = mainWindow, !w.isKeyWindow { w.makeKeyAndOrderFront(nil) }
         menu.update()
-        guard item.isEnabled, let i = menu.items.firstIndex(of: item) else { log.append("menu \(path): disabled"); return }
+        guard item.isEnabled, let i = menu.items.firstIndex(of: item) else { log.append("menu \(path): disabled"); disabled += 1; return }
         step("menu \(path)")
         later { _ in menu.performActionForItem(at: i) }
         pressed += 1
@@ -311,6 +314,8 @@ final class UISelfTest {
         finished = true
         timer?.invalidate()
         log.append(String(format: "finished in %.0f s", Date().timeIntervalSince(started)))
+        // Most commands need nothing selected; a run that found most of them off didn't really run them.
+        if !menuItems.isEmpty, disabled * 2 > menuItems.count { faults.append("\(disabled) of \(menuItems.count) menu commands were off when their turn came") }
         var controls: [String: [String]] = [:]
         for (id, keys) in done { controls[seenWindows[id] ?? "window"] = (controls[seenWindows[id] ?? "window"] ?? []) + keys.sorted() }
         let r: [String: Any] = ["pressed": pressed, "windows": seenWindows.count, "menuCommands": menuItems.count,
