@@ -180,7 +180,17 @@ final class UISelfTest {
         NSApp.activate(ignoringOtherApps: true)
         if let w = mainWindow, !w.isKeyWindow { w.makeKeyAndOrderFront(nil) }
         menu.update()
-        guard item.isEnabled, let i = menu.items.firstIndex(of: item) else { log.append("menu \(path): disabled"); disabled += 1; return }
+        guard item.isEnabled, let i = menu.items.firstIndex(of: item) else {
+            log.append("menu \(path): disabled")
+            if disabled == 0 {
+                // What holds the menus: the app in the background, a modal window, or no key window.
+                log.append("menus off with: active \(NSApp.isActive), key \(NSApp.keyWindow.map(name) ?? "none"), main \(NSApp.mainWindow.map(name) ?? "none"), "
+                           + "modal \(NSApp.modalWindow.map(name) ?? "none"), windows \(NSApp.windows.filter(\.isVisible).map(name)), "
+                           + "target \(item.target.map { String(describing: type(of: $0)) } ?? "nil"), action \(item.action.map(NSStringFromSelector) ?? "nil")")
+            }
+            disabled += 1
+            return
+        }
         step("menu \(path)")
         later { _ in menu.performActionForItem(at: i) }
         pressed += 1
