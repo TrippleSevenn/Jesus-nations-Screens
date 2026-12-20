@@ -1,6 +1,7 @@
 // Development self-tests: compiled into debug builds only, never into a release.
 #if DEBUG
 import AppKit
+import ApplicationServices
 
 /// The click-through: CUESCREENS_UITEST=<report.json> on a throwaway library (CUESCREENS_LIBRARY). Runs every
 /// command of the menu bar, and in each window and sheet that opens (the main window included, toolbar and all)
@@ -52,6 +53,18 @@ final class UISelfTest {
 
     private func start() {
         started = Date()
+        // SwiftUI builds its accessibility elements only once an assistive app asks for them. Asking this app,
+        // from off the main thread (the main thread answers), turns them on; it needs this process trusted for
+        // accessibility, and the walk falls back to the AppKit controls in each window's views when it isn't.
+        log.append("accessibility trusted: \(AXIsProcessTrusted())")
+        let pid = getpid()
+        DispatchQueue.global().async {
+            let app = AXUIElementCreateApplication(pid)
+            let set = AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+            var windows: CFTypeRef?
+            let read = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &windows)
+            DispatchQueue.main.async { MainActor.assumeIsolated { UISelfTest.shared?.log.append("accessibility asked: set \(set.rawValue), windows \(read.rawValue)") } }
+        }
         func collect(_ menu: NSMenu, _ path: String) {
             for item in menu.items where !item.isSeparatorItem {
                 let p = path.isEmpty ? item.title : path + " > " + item.title
@@ -110,7 +123,7 @@ final class UISelfTest {
 
         let id = ObjectIdentifier(top)
         actions[id, default: 0] += 1
-        if actions[id]! > 900 { faults.append("\(name(top)): more than 900 presses, stopped (a list that keeps growing?)"); leave(top); return }
+        if actions[id]! > 900 { if actions[id]! == 901 { faults.append("\(name(top)): more than 900 presses, stopped (a list that keeps growing?)") }; leave(top); return }
         if let (key, el) = nextControl(top) {
             idle = 0
             done[id, default: []].insert(key)
@@ -129,7 +142,20 @@ final class UISelfTest {
     /// on to the next menu bar command.
     private func leave(_ w: NSWindow) {
         log.append("leaving \(name(w)) after \(done[ObjectIdentifier(w)]?.count ?? 0) controls")
-        if let parent = w.sheetParent { step("end sheet \(name(w))"); parent.endSheet(w); return }
+        if let parent = w.sheetParent {
+            let tries = leaveTries[ObjectIdentifier(w), default: 0]
+            leaveTries[ObjectIdentifier(w)] = tries + 1
+            step("end sheet \(name(w))")
+            switch tries {
+            case 0: parent.endSheet(w)
+            case 1: w.cancelOperation(nil)                      // Escape: a SwiftUI sheet's cancel action
+            case 2: w.firstResponder?.cancelOperation(nil)
+            default:
+                if tries == 3 { faults.append("\(name(w)) didn't close by its own buttons or Escape") }
+                parent.endSheet(w); w.orderOut(nil)
+            }
+            return
+        }
         if w == mainWindow { nextMenuCommand(); return }
         step("close \(name(w))"); w.close()
     }
@@ -177,10 +203,47 @@ final class UISelfTest {
             let rank = Self.closers.firstIndex(of: label) ?? -1
             found.append((key, el, rank))
         }
+        if found.isEmpty {
+            for v in allViews(w.contentView) + allViews(w.contentView?.superview) {
+                guard let c = v as? NSControl, c.isEnabled, !c.isHiddenOrHasHiddenAncestor, c.window === w else { continue }
+                if let b = c as? NSButton, [.closeButton, .miniaturizeButton, .zoomButton].contains(where: { w.standardWindowButton($0) === b }) { continue }
+                let label: String, kind: String
+                switch c {
+                case let b as NSButton: label = b.title.isEmpty ? (b.toolTip ?? b.accessibilityLabel() ?? "") : b.title; kind = "button"
+                case let seg as NSSegmentedControl: label = (0..<seg.segmentCount).compactMap { seg.label(forSegment: $0) }.joined(separator: "|"); kind = "segments"
+                case let f as NSTextField where f.isEditable: guard f.stringValue.isEmpty else { continue }; label = f.placeholderString ?? ""; kind = "field"
+                case is NSPopUpButton, is NSSlider: label = c.accessibilityLabel() ?? ""; kind = "control"
+                default: continue
+                }
+                if Self.skip.contains(where: { label.hasPrefix($0) }) { continue }
+                var key = "\(kind) \"\(label)\""
+                counts[key, default: 0] += 1
+                if counts[key]! > 1 { key += " #\(counts[key]!)" }
+                found.append((key, c, Self.closers.firstIndex(of: label) ?? -1))
+            }
+        }
+        if !found.isEmpty, reported.insert(ObjectIdentifier(w)).inserted { log.append("\(name(w)): \(found.count) controls") }
         return found.filter { !seen.contains($0.0) }.min { $0.2 < $1.2 }.map { ($0.0, $0.1) }
     }
+    private var reported: Set<ObjectIdentifier> = []
 
     private func press(_ el: NSObject, key: String) {
+        if let c = el as? NSControl {
+            switch c {
+            case let f as NSTextField:
+                f.window?.makeFirstResponder(f)
+                f.stringValue = key.contains("John 3:16") ? "John 3:16" : "1"
+                f.sendAction(f.action, to: f.target)
+            case let seg as NSSegmentedControl:
+                seg.selectedSegment = (seg.selectedSegment + 1) % max(seg.segmentCount, 1)
+                seg.sendAction(seg.action, to: seg.target)
+            case let pop as NSPopUpButton:
+                if pop.numberOfItems > 1 { pop.selectItem(at: (pop.indexOfSelectedItem + 1) % pop.numberOfItems) }
+                pop.sendAction(pop.action, to: pop.target)
+            default: c.performClick(nil)
+            }
+            return
+        }
         if key.hasPrefix("field") {
             // A Bible reference where one is asked for, so the sheet's buttons have something to work on.
             let hint = (string(el, "accessibilityPlaceholderValue") ?? "") + key
@@ -231,6 +294,7 @@ final class UISelfTest {
     }
 
     private var finished = false
+    private var leaveTries: [ObjectIdentifier: Int] = [:]
 
     private func finish(quit: Bool = true) {
         guard !finished else { return }

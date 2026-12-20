@@ -5,6 +5,11 @@ name: Full test
 # clicking every button in every window. Run by hand, or on a push that touches either app.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Run just the Mac suites whose names start with this (UI, TOOLS, BUNDLE); empty runs them all"
+        required: false
+        default: ""
   push:
     branches: ["claude/**"]
     paths: ["Sources/**", "windows/**", "Tools/dev/**", ".github/workflows/full-test.yml"]
@@ -16,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Every Mac self-test suite
-        run: LIMIT=600 zsh Tools/dev/run_all_selftests.sh "$RUNNER_TEMP/mac-tests"
+        run: LIMIT=600 ONLY="${{ inputs.only }}" zsh Tools/dev/run_all_selftests.sh "$RUNNER_TEMP/mac-tests"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

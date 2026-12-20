@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Runs every self-test suite of the debug build, each on its own throwaway library, and prints what failed.
 # Used by the Full test workflow; runs the same on a Mac at a desk. Every screen's output stays off.
-# Usage: Tools/dev/run_all_selftests.sh [report folder]   LIMIT=<seconds> per suite (default 300).
+# Usage: Tools/dev/run_all_selftests.sh [report folder]   LIMIT=<seconds> per suite (default 300), ONLY=<suite>.
 # Suites that need a camera, a second display or real files of the church's are skipped by the suites themselves.
 set -u
 cd "${0:A:h}/../.."
@@ -12,9 +12,13 @@ mkdir -p "$WORK"
 LIMIT=${LIMIT:-300}
 fail=0
 
+# ONLY=<name prefix> runs just the suites whose names start with it (ONLY=UI, ONLY=BUNDLE).
+ONLY=${ONLY:-}
+
 # Runs the app with the given environment until it quits or LIMIT passes. $1 is the suite's name.
 run() {
   local name=$1; shift
+  [[ -n $ONLY && $name != $ONLY* ]] && return 1
   local lib="$WORK/$name-library"; mkdir -p "$lib"
   env CUESCREENS_LIBRARY="$lib" "$@" "$BIN" >"$WORK/$name.log" 2>&1 &
   local pid=$!
@@ -123,14 +127,18 @@ run TOOLS CUESCREENS_TOOLTEST="$WORK/tools.json" CUESCREENS_DISPLAYTEST="$WORK/d
   && summarize TOOLS "$WORK/tools.json.out"
 
 echo "== Every menu command, and every button, switch and field in each window and sheet"
+if [[ -z $ONLY || UI == $ONLY* ]]; then
 LIMIT=$(( LIMIT > 1600 ? LIMIT : 1600 )) run UI CUESCREENS_UITEST="$WORK/ui.json"
 if [[ -f "$WORK/ui.json" ]]; then
   summarize UI "$WORK/ui.json"
   python3 -c "import json,sys; r=json.load(open(sys.argv[1])); print(f\"UI: pressed {r['pressed']} in {r['windows']} windows; {r['menuCommands']} menu commands\"); [print('  fault:', f) for f in r['faults']]" "$WORK/ui.json"
+  python3 -c "import json,sys; r=json.load(open(sys.argv[1])); ls=[l for l in r['log'] if not l.startswith('leaving')]; print('\n'.join('  ' + l for l in ls[:60]))" "$WORK/ui.json"
 else
   echo "UI: no report; it stopped at: $(cat "$WORK/ui.json.progress" 2>/dev/null)"; fail=1
 fi
+fi
 
+if [[ -z $ONLY || VIEWS == $ONLY* ]]; then
 echo "== Every settings page and sheet opens without freezing"
 lib="$WORK/VIEWS-library"; mkdir -p "$lib"
 env CUESCREENS_LIBRARY="$lib" CUESCREENS_VIEWTEST=1 CUESCREENS_FREEZELOG="$WORK/views.log" "$BIN" >"$WORK/VIEWS.log" 2>&1 &
@@ -152,6 +160,7 @@ done = "done" in lines
 print(f"VIEWS: {len(lags) - len(bad)} of {len(lags)} opened without a freeze" + ("" if done else "; did not finish") + (f"; slow: {', '.join(bad)}" if bad else ""))
 sys.exit(0 if done and not bad and lags else 1)
 PY
+fi
 fi
 
 echo "Reports and logs: $WORK"
