@@ -72,6 +72,11 @@ public static class UiTest
 
     private static readonly List<string> devices = new();
 
+    /// Windows' built-in synth plays through the sound card, and fails to open (error 1) on a machine with none,
+    /// as a test server has; that is the machine, not the app.
+    private static bool NoSoundDevice(string port, string message) =>
+        port.Contains("GS Wavetable", StringComparison.OrdinalIgnoreCase) && message.Contains("error 1;");
+
     /// MIDI out through every port this PC has (a Windows PC always has its built-in synth), and NDI sent from
     /// this app and received back by it, through the NDI runtime, when the runtime is installed.
     /// JNS_UITEST_NDI=1 makes a missing runtime a fault (the test machine installs it first).
@@ -90,6 +95,7 @@ public static class UiTest
                 App.Midi.Send(o, 0x80, 60, 0);
                 devices.Add($"MIDI out to {o}: sent");
             }
+            catch (Exception ex) when (NoSoundDevice(o, ex.Message)) { devices.Add($"MIDI out to {o}: not tested, {ex.Message}"); }
             catch (Exception ex) { faults.Add($"MIDI out to {o}: {ex.Message}"); }
         }
         // A slide action's MIDI send goes the same way, by name.
@@ -102,7 +108,8 @@ public static class UiTest
                 ["port"] = outs[0], ["kind"] = "noteOn", ["channel"] = 1, ["number"] = 62, ["value"] = 1,
             }));
             await Task.Delay(300);
-            if (logs.Any(l => l.Contains("MIDI"))) faults.Add($"A MIDI send from a slide: {string.Join("; ", logs)}");
+            if (logs.Any(l => l.Contains("MIDI")) && NoSoundDevice(outs[0], string.Join("; ", logs))) devices.Add($"A slide's MIDI send to {outs[0]}: not tested, {string.Join("; ", logs)}");
+            else if (logs.Any(l => l.Contains("MIDI"))) faults.Add($"A MIDI send from a slide: {string.Join("; ", logs)}");
             else devices.Add($"A slide's MIDI send to {outs[0]}: sent");
         }
 
@@ -146,6 +153,53 @@ public static class UiTest
         });
         holder.Close();
         if (result.StartsWith("ok: ")) devices.Add("NDI " + result[4..]); else faults.Add(result);
+
+        // A screen set to NDI, as Set up screens does it: its source comes up named for the screen, at the
+        // screen's size, with the live slide's words drawn (not a black picture), and goes when it's set back.
+        if (App.Library.Show.Screens.FirstOrDefault(sc => sc.Role == JesusNations.Screens.Core.ScreenRole.Audience) is not { } screen) return;
+        var was = App.Settings.OutputFor(screen.Id);
+        App.Settings.Outputs[screen.Id] = JesusNations.Screens.Core.NdiNames.Target;
+        try
+        {
+            App.Outputs.Apply();
+            if (App.Outputs.Problem is { } problem) { faults.Add($"NDI screen: {problem}"); return; }
+            var song = App.Library.Presentations.FirstOrDefault(p => p.Groups.Any(g => g.Slides.Count > 0));
+            if (song is not null) App.Live.Fire(song, 0);
+            var outputName = JesusNations.Screens.Core.NdiNames.OutputName(screen);
+            var check = await Task.Run(() =>
+            {
+                string? found = null;
+                for (var i = 0; i < 10 && found is null; i++) found = NdiLib.Sources(1000).FirstOrDefault(x => x.EndsWith($"({outputName})"));
+                if (found is null) return $"NDI screen: \"{outputName}\" wasn't found on the network";
+                var recv = NdiLib.RecvOpen(found);
+                try
+                {
+                    for (var i = 0; i < 50; i++)
+                    {
+                        if (!NdiLib.RecvFrame(recv, 200, out var f)) continue;
+                        var bytes = new byte[f.Stride * f.YRes];
+                        Marshal.Copy(f.Data, bytes, 0, bytes.Length);
+                        var size = $"{f.XRes}x{f.YRes}";
+                        NdiLib.RecvFree(recv, ref f);
+                        var lit = 0;
+                        for (var k = 0; k + 3 < bytes.Length; k += 4 * 97) if (bytes[k] > 64 || bytes[k + 1] > 64 || bytes[k + 2] > 64) lit++;
+                        if (song is not null && lit == 0) continue;   // the first frame can come before the slide is drawn
+                        return size == $"{screen.Width}x{screen.Height}"
+                            ? $"ok: {found} at {size}" + (song is null ? "" : $", the slide drawn ({lit} lit samples)")
+                            : $"NDI screen: {found} came at {size}, not {screen.Width}x{screen.Height}";
+                    }
+                    return $"NDI screen: no picture with the slide on it came from {found}";
+                }
+                finally { NdiLib.RecvClose(recv); }
+            });
+            if (check.StartsWith("ok: ")) devices.Add("NDI screen " + check[4..]); else faults.Add(check);
+        }
+        finally
+        {
+            App.Settings.Outputs[screen.Id] = was;
+            App.Outputs.Apply();
+            App.Live.ClearAll();
+        }
     }
 
     private static void Tick(MainWindow main)

@@ -122,7 +122,10 @@ public sealed class WinMidi : IMidiOut, IDisposable
             var index = Destinations.ToList().FindIndex(d => d.Equals(destination, StringComparison.OrdinalIgnoreCase));
             if (index < 0) throw new InvalidOperationException("it isn't connected");
             var err = midiOutOpen(out h, (uint)index, IntPtr.Zero, IntPtr.Zero, 0);
-            if (err != 0) throw new InvalidOperationException($"it could not be opened (another app may be using it, error {err})");
+            // MMSYSERR_ALLOCATED (4) is the port held by another app; anything else is the port or its sound device failing.
+            if (err != 0) throw new InvalidOperationException(err == 4
+                ? "it could not be opened: another app is using it"
+                : $"it could not be opened (error {err}; check that it's connected and its sound device works)");
             outputs[destination] = h;
         }
         if (midiOutShortMsg(h, status | (uint)data1 << 8 | (uint)data2 << 16) is var e and not 0)

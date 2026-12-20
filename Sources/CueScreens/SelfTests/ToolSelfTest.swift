@@ -404,7 +404,9 @@ enum ToolSelfTest {
                 ui.sidebar = .library
                 try? await Task.sleep(nanoseconds: 500_000_000)
                 func fields(_ v: NSView) -> [NSTextField] { (v as? NSTextField).map { [$0] } ?? [] + v.subviews.flatMap(fields) }
-                let box = fields(w.contentView!).last { $0.isEditable }
+                // An empty box: another field on the window may already hold words (a name, a number).
+                let box = fields(w.contentView!).last { $0.isEditable && $0.stringValue.isEmpty }
+                r["box"] = box?.placeholderString ?? box.map { String(describing: type(of: $0)) } ?? "none"
                 if let box { w.makeFirstResponder(box) }
                 try? await Task.sleep(nanoseconds: 200_000_000)
                 r["focus_is_text"] = w.firstResponder is NSTextView

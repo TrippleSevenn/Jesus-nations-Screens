@@ -212,6 +212,10 @@ enum TextSelfTest {
             var self1 = SlideElement(kind: .shape, box: Box(x: 60, y: 60, w: 600, h: 338)); self1.source = .screen(other.id)
             let prop = Prop(name: "Multiview test", elements: [mv, clock, self1])
             store.editShow { $0.props.append(prop) }
+            // A look that shows overlays on both screens, whatever look an earlier test left live.
+            let lookWas = store.show.lookID
+            let both = Look(name: "Multiview test look")
+            store.editShow { $0.looks.append(both); $0.lookID = both.id }
             live.perform(.triggerSlide(presentation: words.id, index: 0))
             // The prop only on the other screen: show it, and check where it draws.
             live.perform(.toggleProp(prop.id))
@@ -236,7 +240,7 @@ enum TextSelfTest {
                 && car.render([:]) == "Owner of a " && car.render(["Message": "Owner of a blue Honda, please see an usher"]) == "Owner of a blue Honda, please see an usher"
             live.perform(.toggleProp(prop.id))
             live.perform(.clearAll)
-            store.editShow { $0.props.removeAll { $0.id == prop.id } }
+            store.editShow { $0.props.removeAll { $0.id == prop.id }; $0.looks.removeAll { $0.id == both.id }; $0.lookID = lookWas }
             store.delete(words.id)
         }
 

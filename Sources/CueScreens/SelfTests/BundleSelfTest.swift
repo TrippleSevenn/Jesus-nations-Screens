@@ -240,6 +240,8 @@ enum BundleSelfTest {
         store.editShow { $0.timers.append(ownTimer); $0.looks.append(lobby) }
         let typeThemesBefore = store.show.typeThemes
         let themesBefore = store.show.themes
+        // As stored, with the time saving stamped on it, so the check after the import compares like with like.
+        let partialBefore = store.presentation(partial.id)
         let liveBefore = (Live.shared.slide == nil, Live.shared.message == nil, Live.shared.timers.values.contains { $0.running })
 
         let b: LibraryBundle.Report
@@ -273,7 +275,7 @@ enum BundleSelfTest {
         let partialUsed: Presentation? = { if case .presentation(let id)? = partialItem?.kind { return store.presentation(id) }; return nil }()
         check("2 song missing a section comes in as its own version", partialUsed?.name == "Partial Song (imported)")
         check("2 that version plays as planned", names(partialUsed, arrangement: partialItem?.arrangementID) == (expect["tagged"] as? [String] ?? ["?"]))
-        check("2 the song here is left alone", store.presentation(partial.id) == partial)
+        check("2 the song here is left alone", partialBefore != nil && store.presentation(partial.id) == partialBefore)
         check("2 conflict reported", b.notes.contains { $0.contains("Partial Song (imported)") })
 
         // 3. Dependencies. The hymn here is used as it is, so the file's commands stay out and are named.

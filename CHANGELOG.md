@@ -88,6 +88,9 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
   the signing identity and notary profile from `IDENTITY` and `PROFILE`.
 
 ### Fixed
+- Windows: a screen set to NDI now starts. Its picture was put into a second parent while the window still held it,
+  so choosing NDI in Set up screens, closing that window or pressing F12 failed every time.
+- Windows: a MIDI port that won't open says "another app is using it" only when that is the reason.
 - Switching the live camera on the Mac (Camo to the built-in FaceTime camera, say) showed nothing: the 1080p
   setting was kept from the old camera, the new one couldn't take it and was left out, and the session ran empty
   without a word. The new camera is attached first and gets the best quality it can send; one that can't be

@@ -36,11 +36,14 @@ try:
 except Exception as e:
     print(f"{name}: no readable report ({e})"); sys.exit(1)
 checks, failed = 0, []
+# Readings where false is the right answer: arrows typed into a box with words in it edit the words, and
+# nothing is live once the screens are cleared; a deleted presentation doesn't come back.
+WANT_FALSE = {"arrowtest/typed_box_right/handled", "transitiontest/delete_probe/slide_set", "deleteshown/came_back"}
 def walk(v, where):
     global checks
     if isinstance(v, bool):
         checks += 1
-        if not v: failed.append(where)
+        if v == (where in WANT_FALSE): failed.append(where)
     elif isinstance(v, dict):
         if "tool" in v and "error" in v:
             checks += 1
@@ -118,6 +121,15 @@ run TOOLS CUESCREENS_TOOLTEST="$WORK/tools.json" CUESCREENS_DISPLAYTEST="$WORK/d
     CUESCREENS_DESIGNTEST="$WORK/design" CUESCREENS_TRANSITIONTEST="$WORK/transition" CUESCREENS_KEYTEST=1 \
     CUESCREENS_ARROWTEST=1 CUESCREENS_DROPTEST=1 CUESCREENS_COUNTDOWNTEST=1 CUESCREENS_SETUPSTRESS=1 \
   && summarize TOOLS "$WORK/tools.json.out"
+
+echo "== Every menu command, and every button, switch and field in each window and sheet"
+LIMIT=$(( LIMIT > 1600 ? LIMIT : 1600 )) run UI CUESCREENS_UITEST="$WORK/ui.json"
+if [[ -f "$WORK/ui.json" ]]; then
+  summarize UI "$WORK/ui.json"
+  python3 -c "import json,sys; r=json.load(open(sys.argv[1])); print(f\"UI: pressed {r['pressed']} in {r['windows']} windows; {r['menuCommands']} menu commands\"); [print('  fault:', f) for f in r['faults']]" "$WORK/ui.json"
+else
+  echo "UI: no report; it stopped at: $(cat "$WORK/ui.json.progress" 2>/dev/null)"; fail=1
+fi
 
 echo "== Every settings page and sheet opens without freezing"
 lib="$WORK/VIEWS-library"; mkdir -p "$lib"

@@ -31,6 +31,8 @@ public sealed class OutputWindow : Window
             // Sent over NDI, not shown: drawn at the screen's size in a window kept off every display.
             var alpha = target == NdiNames.TargetAlpha;
             var view = (FrameworkElement)Content;
+            // Out of the window first: a view can be the child of one parent only.
+            Content = null;
             view.Width = screen.Width;
             view.Height = screen.Height;
             if (alpha) { Background = Brushes.Transparent; if (audience is not null) audience.Background = Brushes.Transparent; if (stage is not null) stage.Background = Brushes.Transparent; }
