@@ -87,6 +87,14 @@ final class UISelfTest {
     private func step(_ what: String) {
         current = what
         try? what.write(toFile: out + ".progress", atomically: true, encoding: .utf8)
+        // Every step in order, so a run stopped from outside still shows how far it got.
+        if steps == nil { FileManager.default.createFile(atPath: out + ".steps", contents: nil); steps = FileHandle(forWritingAtPath: out + ".steps") }
+        steps?.write(Data(String(format: "%5.0f %@\n", Date().timeIntervalSince(started), what).utf8))
+    }
+    private var steps: FileHandle?
+
+    private func later(_ work: @escaping @MainActor (UISelfTest) -> Void) {
+        RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { work(self) } }
     }
 
     private func tick() {
@@ -129,7 +137,9 @@ final class UISelfTest {
             done[id, default: []].insert(key)
             let what = "\(name(top)) > \(key)"
             step(what)
-            press(el, key: key)
+            // On the next turn of the run loop, not inside this timer: a press that opens a modal loop (a file
+            // picker, an alert) would otherwise hold the timer's callout, and nothing would answer it.
+            later { $0.press(el, key: key) }
             pressed += 1
             return
         }
@@ -169,7 +179,7 @@ final class UISelfTest {
         menu.update()
         guard item.isEnabled, let i = menu.items.firstIndex(of: item) else { log.append("menu \(path): disabled"); return }
         step("menu \(path)")
-        menu.performActionForItem(at: i)
+        later { _ in menu.performActionForItem(at: i) }
         pressed += 1
     }
 

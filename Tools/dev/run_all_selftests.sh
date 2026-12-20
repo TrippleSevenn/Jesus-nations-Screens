@@ -135,6 +135,7 @@ if [[ -f "$WORK/ui.json" ]]; then
   python3 -c "import json,sys; r=json.load(open(sys.argv[1])); ls=[l for l in r['log'] if not l.startswith('leaving')]; print('\n'.join('  ' + l for l in ls[:60]))" "$WORK/ui.json"
 else
   echo "UI: no report; it stopped at: $(cat "$WORK/ui.json.progress" 2>/dev/null)"; fail=1
+  echo "  its last steps:"; tail -25 "$WORK/ui.json.steps" 2>/dev/null | sed 's/^/  /' 
 fi
 fi
 
