@@ -106,14 +106,22 @@ final class UISelfTest {
             m.cancelTracking()
             return
         }
+        // orderedWindows leaves panels out (file pickers, popovers), so those come from NSApp.windows.
+        let panels = NSApp.windows.filter { $0.isVisible && $0 is NSPanel }
+        if let picker = (NSApp.modalWindow as? NSSavePanel) ?? panels.compactMap({ $0 as? NSSavePanel }).first {
+            log.append("\(current): file picker \"\(picker.title)\" cancelled")
+            step("cancel file picker"); picker.cancel(nil); return
+        }
         let windows = NSApp.orderedWindows.filter { $0.isVisible && ($0.styleMask.contains(.titled) || $0 is NSPanel) }
+            + panels.filter { p in !NSApp.orderedWindows.contains(p) }
         let sheets = NSApp.windows.compactMap(\.attachedSheet).filter(\.isVisible)
         for w in sheets + windows where seenWindows[ObjectIdentifier(w)] == nil {
             seenWindows[ObjectIdentifier(w)] = name(w)
             log.append("opened \(name(w))")
         }
         // Sheets and panels first, then the frontmost window.
-        guard let top = sheets.last ?? windows.first(where: { $0 is NSPanel }) ?? windows.first else { nextMenuCommand(); return }
+        guard let top = NSApp.modalWindow.flatMap({ m in m.isVisible ? m : nil }) ?? sheets.last ?? windows.first(where: { $0 is NSPanel }) ?? windows.first
+        else { nextMenuCommand(); return }
 
         if let panel = top as? NSSavePanel {
             log.append("\(current): file picker \"\(panel.title)\" cancelled")
