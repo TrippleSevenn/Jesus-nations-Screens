@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Interop;
@@ -27,7 +28,7 @@ internal static class AppLook
         TryOverride(TextElement.FontSizeProperty, 13.0);
         TryOverride(TextElement.ForegroundProperty, Application.Current.FindResource("Ink"));
         // The title bar follows the dark theme on every window that has one (outputs have none).
-        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) => DarkTitleBar((Window)s)));
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) => Dress((Window)s)));
     }
 
     private static void TryOverride(DependencyProperty property, object value)
@@ -40,9 +41,21 @@ internal static class AppLook
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
-    private static void DarkTitleBar(Window w)
+    /// The system's window style sets its own text colour, which beats the default above; so each window with a
+    /// title bar (the operator's windows, never an output) gets the theme's ink and font unless it set its own.
+    private static void Dress(Window w)
     {
         if (w.WindowStyle == WindowStyle.None) return;
+        DarkTitleBar(w);
+        if (w is OutputWindow) return;   // a slide draws its own colours
+        if (w.ReadLocalValue(Control.ForegroundProperty) == DependencyProperty.UnsetValue)
+            w.Foreground = (Brush)Application.Current.FindResource("Ink");
+        if (w.ReadLocalValue(Control.FontFamilyProperty) == DependencyProperty.UnsetValue)
+            w.FontFamily = (FontFamily)Application.Current.FindResource("Sans");
+    }
+
+    private static void DarkTitleBar(Window w)
+    {
         try
         {
             var hwnd = new WindowInteropHelper(w).Handle;
