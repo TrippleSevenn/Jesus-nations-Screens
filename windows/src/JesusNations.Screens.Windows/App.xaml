@@ -43,8 +43,9 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <!-- No Foreground here: an implicit TextBlock style also reaches the text inside buttons and would override the
+         button's own ink. Text inherits the window's ink (set in AppLook). -->
     <Style TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource Ink}" />
       <Setter Property="FontFamily" Value="{StaticResource Sans}" />
     </Style>
     <Style TargetType="Label">

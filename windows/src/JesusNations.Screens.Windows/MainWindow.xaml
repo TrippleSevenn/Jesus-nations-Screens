@@ -17,9 +17,9 @@
     <Border Grid.Row="0" Background="{StaticResource Chrome}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Height="48">
       <Grid Margin="12,0">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
@@ -31,7 +31,7 @@
                     ToolTip="Choose the look: what every screen shows right now. Looks are made under Set up show." />
         </StackPanel>
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12,0">
           <Button Style="{StaticResource Quiet}" Content="◀ Previous" Click="Previous_Click" ToolTip="Previous slide (Left, Page Up)" />
           <Button Style="{StaticResource Primary}" Content="Next ▶" Click="Next_Click" Padding="18,4" Margin="4,2"
                   ToolTip="Next slide (Right, Space, Page Down). From the end of an item, the next item." />
@@ -44,11 +44,6 @@
         </StackPanel>
 
         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
-          <Button Style="{StaticResource Quiet}" Content="Set up screens…" Click="SetupScreens_Click" ToolTip="Screen setup: which display or NDI each screen goes to" />
-          <Button Style="{StaticResource Quiet}" Content="Set up show…" Click="ShowSetup_Click" ToolTip="Make and change timers, macros, messages, overlays and looks" />
-          <Button Style="{StaticResource Quiet}" Content="Network…" Click="Network_Click" ToolTip="Let other apps, computers and phones run the screens" />
-          <Button Style="{StaticResource Quiet}" Content="Set up Claude…" Click="SetUpClaude_Click" ToolTip="Let the Claude desktop app make songs and services and run the screens" />
-          <Border Width="1" Height="16" Background="{StaticResource Line}" Margin="8,0" />
           <ToggleButton x:Name="OutputsToggle" Content="Screens on" IsChecked="True" Click="OutputsToggle_Click"
                         ToolTip="Takes every output down at once, or puts them back (F12)" />
           <TextBlock x:Name="ClockText" FontFamily="{StaticResource Mono}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource InkMuted}"
@@ -238,8 +233,16 @@
       </ScrollViewer>
     </Grid>
 
-    <Border Grid.Row="2" Background="{StaticResource Chrome}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="12,4">
-      <TextBlock x:Name="StatusText" Foreground="{StaticResource InkSubtle}" FontSize="12" TextTrimming="CharacterEllipsis" />
+    <Border Grid.Row="2" Background="{StaticResource Chrome}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="12,1,6,1">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button FontSize="11" Style="{StaticResource Quiet}" Content="Set up screens…" Click="SetupScreens_Click" ToolTip="Screen setup: which display or NDI each screen goes to" />
+          <Button FontSize="11" Style="{StaticResource Quiet}" Content="Set up show…" Click="ShowSetup_Click" ToolTip="Make and change timers, macros, messages, overlays and looks" />
+          <Button FontSize="11" Style="{StaticResource Quiet}" Content="Network…" Click="Network_Click" ToolTip="Let other apps, computers and phones run the screens" />
+          <Button FontSize="11" Style="{StaticResource Quiet}" Content="Set up Claude…" Click="SetUpClaude_Click" ToolTip="Let the Claude desktop app make songs and services and run the screens" />
+        </StackPanel>
+        <TextBlock x:Name="StatusText" Foreground="{StaticResource InkSubtle}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      </DockPanel>
     </Border>
   </Grid>
 </Window>

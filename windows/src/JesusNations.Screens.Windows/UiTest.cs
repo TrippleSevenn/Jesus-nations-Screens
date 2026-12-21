@@ -413,19 +413,21 @@ public static class UiTest
     {
         try
         {
-            if (w.Content is not FrameworkElement root || root.ActualWidth < 1 || root.ActualHeight < 1) return;
+            // The window's own top visual covers its whole client area, margins and background included.
+            if (VisualTreeHelper.GetChildrenCount(w) == 0 || VisualTreeHelper.GetChild(w, 0) is not FrameworkElement root
+                || root.ActualWidth < 1 || root.ActualHeight < 1) return;
             var dir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(reportPath)) ?? ".", "screens");
             Directory.CreateDirectory(dir);
             var dpi = VisualTreeHelper.GetDpi(root);
             var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(
                 (int)Math.Ceiling(root.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(root.ActualHeight * dpi.DpiScaleY),
                 dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
-            // A background drawn under the content: the window's own fill is not part of its content.
+            var area = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
             var dv = new DrawingVisual();
             using (var dc = dv.RenderOpen())
             {
-                dc.DrawRectangle(w.Background ?? Brushes.Black, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
-                dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+                dc.DrawRectangle(w.Background ?? Brushes.Black, null, area);
+                dc.DrawRectangle(new VisualBrush(root) { Viewbox = area, ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill }, null, area);
             }
             bmp.Render(dv);
             var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
