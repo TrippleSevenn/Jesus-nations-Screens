@@ -393,7 +393,9 @@
     </Style>
 
     <!-- Tabs: a header band with small capitals, the open one in full ink over an accent line. -->
+    <!-- The system's TabControl style sets black text for the tab's content; the theme's ink instead. -->
     <Style TargetType="TabControl">
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
       <Setter Property="Background" Value="{StaticResource Panel}" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0" />
