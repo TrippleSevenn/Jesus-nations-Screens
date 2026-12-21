@@ -5,6 +5,13 @@ All notable changes to Jesus Nations Screens are recorded here. Entries before t
 
 ## Unreleased
 
+### Changed
+- The Windows app takes the Mac app's look: the same dark colours, accent blue and red and teal tallies; a toolbar
+  with the Look picker, Previous and Next, the clear buttons and a clock; Program and Next monitors over the slide
+  grid; slide tiles with a group colour bar, number and name; dark title bars, lists, drop-downs, tabs, switches and
+  scroll bars. Every button and shortcut does what it did before. The Windows click-through test now saves a picture
+  of each window it opens.
+
 ### Added
 - Windows app (`windows/`, C# WPF on .NET 8) for Windows 10 1809 or later on x64 and Arm64: opens the same libraries
   as the Mac app and keeps everything it doesn't use; services, library search, new songs from pasted words and word

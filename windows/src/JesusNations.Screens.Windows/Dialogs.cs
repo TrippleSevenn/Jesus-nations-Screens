@@ -12,7 +12,7 @@ internal static class Ui
 
     public static Window Dialog(string title, double width, double height) => new()
     {
-        Title = title, Width = width, Height = height, Background = Res("Bg"),
+        Title = title, Width = width, Height = height, Background = Res("Panel"),
         WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
         ResizeMode = ResizeMode.CanResizeWithGrip,
     };
@@ -63,7 +63,7 @@ public sealed class SongEditor : Window
         Title = existing is null ? "New" : "Edit words: " + existing.Name;
         Width = 640;
         Height = 720;
-        Background = Ui.Res("Bg");
+        Background = Ui.Res("Panel");
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
@@ -138,7 +138,7 @@ public sealed class ScreensWindow : Window
         Title = "Set up screens";
         Width = 760;
         Height = 520;
-        Background = Ui.Res("Bg");
+        Background = Ui.Res("Panel");
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 

@@ -536,7 +536,7 @@ Command is ⌘, Shift is ⇧, Option is ⌥ and Control is ⌃.
 
 ### First start
 - [ ] The app opens and shows the **JESUS NATIONS SCREENS** title bar, with the **Service**, **Library** and **Controls** tabs.
-- [ ] The **LIVE**, **NEXT** and **NOTES** panels on the right are empty, and the timers area says "No timers yet."
+- [ ] The **PROGRAM** monitor above the slides says "Clear", the **NEXT** monitor beside it is empty, the **NEXT** and **NOTES** boxes on the right are empty, and the timers area says "No timers yet."
 
 ### Screens
 - [ ] **Set up screens…** opens "Set up screens".
@@ -568,7 +568,7 @@ Command is ⌘, Shift is ⇧, Option is ⌥ and Control is ⌃.
 - [ ] **Add camera…** **(hardware)** lists connected cameras. With none, it says "No camera is connected." A chosen camera shows a moving picture when it goes live.
 - [ ] **Add NDI…** **(hardware)** lists NDI sources on the network. With none, it says "No NDI sources found on the network." A chosen source shows a moving picture when it goes live.
 - [ ] **Bible…** works here too.
-- [ ] Clicking a slide puts it on **LIVE** and on the screen window. **NEXT** shows the next slide. **NOTES** shows that slide's notes.
+- [ ] Clicking a slide puts it on the **PROGRAM** monitor (its tally turns red and the tile shows "ON AIR") and on the screen window. The **NEXT** monitor and the **NEXT** box show the next slide. **NOTES** shows that slide's notes.
 
 ### Going through a service
 - [ ] **Next ▶**, **Right arrow**, **Space** and **Page Down** each go to the next slide. At the end of an item, they go on to the next item.

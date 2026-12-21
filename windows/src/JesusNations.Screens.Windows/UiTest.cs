@@ -223,6 +223,8 @@ public static class UiTest
         if (top is null) { Finish(); return; }
 
         var seen = windows[top];
+        // A picture of each window as it first appears (one tick in, once it has laid out), for checking the look.
+        if (seen.Actions == 1) Shot(top, "open");
         if (seen.Actions++ > 600) { faults.Add($"{Name(top)}: more than 600 presses, stopped (a list that keeps growing?)"); Close(top, main); return; }
 
         // Everything in view, then every tab (three rounds, for what a press on one tab adds to another), then the
@@ -243,6 +245,7 @@ public static class UiTest
         idle = 0;
         if (top == main)
         {
+            if (keysDone == 0) Shot(main, "done");
             if (keysDone < Keys.Length) { var k = Keys[keysDone++]; Do($"key {k}", () => Press(main, k)); return; }
             Finish();
             return;
@@ -256,6 +259,7 @@ public static class UiTest
     private static void Close(Window w, MainWindow main)
     {
         log.Add($"closing {Name(w)} after {windows[w].Done.Count} controls");
+        Shot(w, "done");
         order.Remove(w);
         if (w == main) return;
         Do($"close {Name(w)}", w.Close);
@@ -400,6 +404,38 @@ public static class UiTest
         ContentControl c => Text(c.Content),
         _ => "",
     };
+
+    private static int shots;
+
+    /// Saves the window as a PNG next to the report (in a "screens" folder), so the look can be checked
+    /// on a machine nobody is sitting at. A failure here is logged, never a fault.
+    private static void Shot(Window w, string when)
+    {
+        try
+        {
+            if (w.Content is not FrameworkElement root || root.ActualWidth < 1 || root.ActualHeight < 1) return;
+            var dir = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(reportPath)) ?? ".", "screens");
+            Directory.CreateDirectory(dir);
+            var dpi = VisualTreeHelper.GetDpi(root);
+            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                (int)Math.Ceiling(root.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(root.ActualHeight * dpi.DpiScaleY),
+                dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+            // A background drawn under the content: the window's own fill is not part of its content.
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(w.Background ?? Brushes.Black, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+                dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            }
+            bmp.Render(dv);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            var safe = string.Concat(Name(w).Select(c => char.IsLetterOrDigit(c) ? c : '-'));
+            using var f = File.Create(Path.Combine(dir, $"{++shots:00}-{safe}-{when}.png"));
+            enc.Save(f);
+        }
+        catch (Exception ex) { log.Add($"screenshot of {Name(w)} failed: {ex.Message}"); }
+    }
 
     private static void Finish()
     {

@@ -85,5 +85,7 @@ jobs:
         if: always()
         with:
           name: windows-test-report
-          path: ${{ runner.temp }}/ui-report.json
+          path: |
+            ${{ runner.temp }}/ui-report.json
+            ${{ runner.temp }}/screens/
           retention-days: 14

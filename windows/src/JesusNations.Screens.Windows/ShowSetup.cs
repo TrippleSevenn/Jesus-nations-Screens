@@ -18,7 +18,7 @@ public sealed class ShowSetupWindow : Window
         Title = "Timers, macros, messages, overlays and looks";
         Width = 860;
         Height = 600;
-        Background = Ui.Res("Bg");
+        Background = Ui.Res("Panel");
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 

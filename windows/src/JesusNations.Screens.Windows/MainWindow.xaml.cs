@@ -62,6 +62,7 @@ public partial class MainWindow : Window, IToolHost
     private void OnLiveChanged()
     {
         preview?.Update();
+        UpdateMonitors();
         NextText.Text = Live.Next?.Slide.PlainText ?? "";
         NotesText.Text = Live.Slide?.Notes ?? "";
         RefreshTimers();
@@ -78,9 +79,36 @@ public partial class MainWindow : Window, IToolHost
         {
             var isLive = child.Tag is int i && shown is not null && Live.PresentationId == shown.Id && Live.Index == i && Live.Slide is not null
                 && (shownItem < 0 || Live.ItemIndex == shownItem);
-            child.BorderBrush = isLive ? (Brush)FindResource("LiveRed") : Brushes.Transparent;
+            child.BorderBrush = isLive ? (Brush)FindResource("LiveRed") : (Brush)FindResource("Line");
+            child.BorderThickness = new Thickness(isLive ? 2 : 1);
+            if (child.Child is StackPanel { Children.Count: > 1 } st && st.Children[1] is DockPanel row && row.Children.Count > 0 && row.Children[0] is TextBlock air)
+                air.Visibility = isLive ? Visibility.Visible : Visibility.Collapsed;
             if (isLive) child.BringIntoView();
         }
+    }
+
+    // MARK: Monitors
+
+    /// Program and Next over the slides, as on the Mac: what the main screen shows, and the slide Next puts up
+    /// (the open presentation's first slide when nothing is live).
+    private void UpdateMonitors()
+    {
+        var onAir = Live.Slide is not null;
+        ProgramTally.Background = onAir ? (Brush)FindResource("LiveRed") : (Brush)FindResource("Raised");
+        ProgramTallyText.Foreground = onAir ? (Brush)FindResource("OnAction") : (Brush)FindResource("InkMuted");
+        ProgramFrame.BorderBrush = onAir ? (Brush)FindResource("LiveRed") : (Brush)FindResource("Line");
+        var live = Live.Presentation;
+        ProgramDetail.Text = live is not null && Live.Slide is not null
+            ? $"{live.Name} · {Live.Order.ElementAtOrDefault(Live.Index)?.Group.Name} · {Live.Index + 1}/{Live.Order.Count}"
+            : "Clear";
+
+        var next = onAir ? Live.Next : shown?.Ordered(shown.ArrangementId).FirstOrDefault(x => x.Slide.Enabled);
+        var from = onAir ? live : shown;
+        NextHost.Children.Clear();
+        if (next is null || from is null) { NextDetail.Text = "Nothing next"; return; }
+        NextDetail.Text = $"{next.Group.Name} · {next.Index + 1}";
+        var canvas = App.Renderer.SlideCanvas(next.Slide, Lib.ThemeFor(from), drawThemeBackground: true, live: false, showsSlideMedia: true);
+        NextHost.Children.Add(SlideRenderer.Fit(canvas));
     }
 
     // MARK: Slides
@@ -91,6 +119,7 @@ public partial class MainWindow : Window, IToolHost
         shownItem = item;
         SlideGrid.Children.Clear();
         ShownTitle.Text = p?.Name ?? "";
+        UpdateMonitors();
         if (p is null) return;
 
         var arrangement = item >= 0 && CurrentPlaylist is { } pl && item < pl.Items.Count ? pl.Items[item].ArrangementId : null;
@@ -100,27 +129,40 @@ public partial class MainWindow : Window, IToolHost
         foreach (var ps in order)
         {
             var canvas = App.Renderer.SlideCanvas(ps.Slide, theme, drawThemeBackground: true, live: false, showsSlideMedia: true);
-            var picture = new Border
-            {
-                Width = width, Height = width * 9 / 16, ClipToBounds = true,
-                Child = SlideRenderer.Fit(canvas),
-                Opacity = ps.Slide.Enabled ? 1 : 0.35,
-            };
-            var label = new DockPanel { Background = SlideRenderer.Brush(ps.Group.Color), Height = 22 };
+            // As the Mac's slide grid draws a slide: the picture with its group's colour along the bottom edge,
+            // then the number, a dot in the group's colour and the group's name; red edged and "ON AIR" when live.
+            var groupColour = SlideRenderer.Brush(ps.Group.Color);
+            var pictureArea = new Grid { Width = width, Height = width * 9 / 16, ClipToBounds = true, Opacity = ps.Slide.Enabled ? 1 : 0.35 };
+            pictureArea.Children.Add(SlideRenderer.Fit(canvas));
+            pictureArea.Children.Add(new Border { Height = 3, VerticalAlignment = VerticalAlignment.Bottom, Background = groupColour });
+            var picture = new Border { CornerRadius = new CornerRadius(3), ClipToBounds = true, Child = pictureArea, Background = (Brush)FindResource("Sunken") };
+            var label = new DockPanel { Margin = new Thickness(2, 6, 2, 1), Width = width, LastChildFill = true };
+            var onAir = new TextBlock { Text = "ON AIR", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = (Brush)FindResource("LiveRed"), Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(onAir, Dock.Right);
+            label.Children.Add(onAir);
             label.Children.Add(new TextBlock
             {
-                Text = $"{ps.Index + 1}  {ps.Group.Name}", Foreground = Brushes.Black, FontSize = 11, FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(6, 3, 6, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+                Text = $"{ps.Index + 1}", FontFamily = (FontFamily)FindResource("Mono"), FontSize = 11, Foreground = (Brush)FindResource("InkSubtle"),
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0),
+            });
+            label.Children.Add(new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = groupColour, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+            label.Children.Add(new TextBlock
+            {
+                Text = ps.Group.Name, Foreground = (Brush)FindResource("InkMuted"), FontSize = 12, FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
             });
             var stack = new StackPanel();
             stack.Children.Add(picture);
             stack.Children.Add(label);
             var tile = new Border
             {
-                Tag = ps.Index, Child = stack, Margin = new Thickness(5), BorderThickness = new Thickness(3),
-                BorderBrush = Brushes.Transparent, CornerRadius = new CornerRadius(4), Cursor = Cursors.Hand,
+                Tag = ps.Index, Child = stack, Margin = new Thickness(6), BorderThickness = new Thickness(1), Padding = new Thickness(3),
+                BorderBrush = (Brush)FindResource("Line"), CornerRadius = new CornerRadius(5), Cursor = Cursors.Hand,
+                Background = Brushes.Transparent,
                 ToolTip = ps.Slide.Enabled ? ps.Slide.PlainText : "Skipped (turned off on this slide)",
             };
+            tile.MouseEnter += (_, _) => { if (tile.BorderThickness.Left < 2) tile.BorderBrush = (Brush)FindResource("LineStrong"); };
+            tile.MouseLeave += (_, _) => { if (tile.BorderThickness.Left < 2) tile.BorderBrush = (Brush)FindResource("Line"); };
             var index = ps.Index;
             tile.MouseLeftButtonUp += (_, _) => Fire(p, index);
             SlideGrid.Children.Add(tile);

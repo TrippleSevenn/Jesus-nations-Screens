@@ -26,7 +26,7 @@ public sealed class NetworkWindow : Window
         Title = "Network control";
         Width = 620;
         Height = 820;
-        Background = Ui.Res("Bg");
+        Background = Ui.Res("Panel");
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         remoteUrl.Foreground = Ui.Res("Ink");

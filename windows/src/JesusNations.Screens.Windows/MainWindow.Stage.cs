@@ -20,12 +20,12 @@ public partial class MainWindow
     {
         foreach (var q in QuickStageMessages)
         {
-            var b = new Button { Content = q, ToolTip = $"Send “{q}” to the stage screens", Padding = new Thickness(8, 2, 8, 2) };
+            var b = new Button { Content = q, ToolTip = $"Send “{q}” to the stage screens", Padding = new Thickness(8, 2, 8, 2), FontSize = 11 };
             b.Click += (_, _) => { StageMessageBox.Text = q; Live.SetStageMessage(q); };
             StageQuick.Children.Add(b);
         }
         BuildTimerRows();
-        timerTick.Tick += (_, _) => RefreshTimers();
+        timerTick.Tick += (_, _) => { RefreshTimers(); ClockText.Text = DateTime.Now.ToString("h:mm:ss"); };
         timerTick.Start();
         Closed += (_, _) => timerTick.Stop();
     }

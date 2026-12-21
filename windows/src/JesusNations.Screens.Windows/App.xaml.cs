@@ -26,6 +26,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        AppLook.Apply();
         DispatcherUnhandledException += (_, ex) =>
         {
             // On a Sunday a mistake in one control must never take the screens down: report it and carry on.
